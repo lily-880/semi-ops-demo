@@ -86,6 +86,7 @@ td.r,th.r{text-align:right}.scroll{overflow-x:auto}
       <div id="optB-body"><p class="small">正在检查这个网页能不能连上 DeepSeek…</p></div>
     </div>
   </div>
+  <p style="margin:16px 0 0"><button type="button" id="peek" disabled>先看看程序要处理的数据：16 家工厂、30 位博主、12 个商品、8 家商家 →</button></p>
   <div class="engine" aria-live="polite">
     <div class="bar" aria-hidden="true"><i id="prog"></i></div>
     <span id="status">正在准备运行环境…</span>
@@ -164,6 +165,9 @@ const S = {worker: null, ready: false, defaults: null, raw: {}, settings: {}, cu
 
 /* ---------- 8 个步骤：每一步先讲要解决什么问题，再讲程序怎么做 ---------- */
 const STEPS = [
+  {id: "data", name: "资料库", title: "资料库：程序要处理的原始数据",
+   problem: "后面 8 步用到的工厂、博主、商品、商家，原始资料都在这里。这些就是程序能看到的全部信息，它的每个判断都只能从这些数据里来。",
+   how: ["点上面的标签切换：工厂、博主、商品、商家。", "点表头可以按这一列排序，再点一次反过来排。", "每一行最后的“展开”可以看完整资料，比如工厂的自我介绍、博主最近的视频标题。"]},
   {id: "leads", name: "1 挑工厂", title: "第 1 步：先联系哪些工厂", group: "leads",
    problem: "托管业务要先有商家。运营手上有 16 家想合作的工厂（这叫“线索”），时间有限，先联系谁？",
    how: ["给每家工厂按 5 项打分，满分 100：<b>品类需求</b>（这类货现在好不好卖）、<b>价格空间</b>（工厂成本比同类商品售价低多少）、<b>产能</b>（供得上多少货）、<b>品质</b>（在别的平台退货多不多）、<b>发货和客服</b>（发到泰国要几天、有没有泰语或英语客服）。",
@@ -252,6 +256,10 @@ function startWorker() {
       S.ready = true; S.defaults = m.defaults;
       S.raw.creators = csv(m.raw.creators); S.raw.leads = csv(m.raw.leads);
       S.raw.leadLabels = Object.fromEntries(csv(m.raw.leadLabels).map(r => [r.lead_id, r]));
+      S.raw.products = csv(m.raw.products);
+      const mm = Object.fromEntries(csv(m.raw.merchantMetrics).map(r => [r.merchant_id, r]));
+      S.raw.merchants = csv(m.raw.merchants).map(r => ({...r, ...(mm[r.merchant_id] || {})}));
+      $("#peek").disabled = false;
       $("#prog").style.width = "100%";
       $("#status").textContent = S.cur ? "" : "准备好了，选一种方式开始。";
       renderChoose();
@@ -398,10 +406,12 @@ function renderBoard() {
 
 /* ---------- 步骤导航 ---------- */
 function renderNav() {
-  $("#nav").innerHTML = STEPS.map(s => `<button type="button" data-go="${s.id}" id="nav-${s.id}" aria-current="${s.id === S.step ? "step" : "false"}">${esc(s.name)}</button>`).join("");
+  $("#nav").innerHTML = STEPS.filter(s => S.cur || s.id === "data").map(s => `<button type="button" data-go="${s.id}" id="nav-${s.id}" aria-current="${s.id === S.step ? "step" : "false"}">${esc(s.name)}</button>`).join("");
 }
 function go(id, scroll) {
   if (!STEP[id]) id = "leads";
+  if (!S.cur && id !== "data") { $("#choose").scrollIntoView({behavior: "smooth"}); return; }
+  $("#stepsnav").hidden = false; $("#mainband").hidden = false;
   S.step = id; renderNav(); render();
   const btn = $("#nav-" + id); if (btn) btn.scrollIntoView({block: "nearest", inline: "center"});
   if (scroll) window.scrollTo({top: $("#stepsnav").offsetTop, behavior: "smooth"});
@@ -413,14 +423,16 @@ function render() {
     ${s.how ? `<h3>${s.id === "queue" ? "怎么做" : "程序怎么做"}</h3><ol>${s.how.map(x => `<li>${x}</li>`).join("")}</ol>` : ""}
     ${s.ai ? aiNote(s) : ""}
     ${s.knobs ? knobsHTML(s) : ""}${s.knobs ? diffHTML() : ""}</aside>`;
+  if (s.id === "data") { $("#view").innerHTML = `<div class="side" style="max-width:900px"><h2>${esc(s.title)}</h2><p>${s.problem}</p></div><section class="main">${VIEWS.data()}</section>${navNext(s.id)}`; return; }
   $("#view").innerHTML = `<div class="page">${side}<section class="main" aria-live="polite">${VIEWS[s.id]()}</section></div>${navNext(s.id)}`;
 }
 function aiNote(s) {
-  const ds = S.cur.backend === "deepseek";
+  const ds = S.cur && S.cur.backend === "deepseek";
   const now = /不用大模型/.test(s.ai) ? "" : (ds ? "这次是 DeepSeek 在做这些活。" : "这次没接大模型，这些活是用关键词和固定模板做的。");
   return `<div class="ai"><b>大模型在这一步做什么</b><br>${esc(s.ai)}${now ? `<br><span class="small">${esc(now)}</span>` : ""}</div>`;
 }
 function navNext(id) {
+  if (!S.cur) return `<div style="margin-top:28px;border-top:1px solid var(--line);padding-top:14px"><button type="button" class="btn-main" data-choose="1">看完了，回到上面选一种方式开始跑 ↑</button></div>`;
   const i = STEPS.findIndex(s => s.id === id), n = STEPS[i + 1], p = STEPS[i - 1];
   return `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px">${p ? `<button type="button" data-go="${p.id}" data-scroll="1">← ${esc(p.name)}</button>` : "<span></span>"}${n ? `<button type="button" class="btn-main" data-go="${n.id}" data-scroll="1">下一步：${esc(n.name)} →</button>` : ""}</div>`;
 }
@@ -475,7 +487,37 @@ function verdict(bucket, yes, goodBucket, badBucket, yesText, noText) {
   return `<b class="${right ? "c-good" : "c-bad"}">${right ? "✓ 判对了" : "✗ 判错了"}</b><div class="small">${ans}</div>`;
 }
 
+const yesno = v => v === "是" ? "有" : v === "否" ? "没有" : v;
+const DATA = {
+  leads: {name: "工厂", count: () => S.raw.leads.length, rows: () => S.raw.leads, id: "lead_id",
+    intro: "想入驻托管业务的工厂（也叫“线索”）。第 1 步按这些资料给工厂打分。“同类售价”指同一类商品在 TikTok 泰国站卖的价格正中间的那个。",
+    cols: [["lead_id", "编号"], ["name", "工厂", "t", v => clean(v)], ["category", "品类", "t"], ["unit_cost_thb", "出厂成本（泰铢）"], ["market_median_thb", "同类售价（泰铢）"], ["monthly_capacity", "每月能供多少件"], ["return_rate_pct", "在别的平台的退货率（%）"], ["rating_elsewhere", "在别的平台的评分（满分 5）"], ["has_license", "营业执照", "t", yesno], ["has_cert", "产品认证", "t", yesno], ["ship_days_to_th", "发到泰国要几天"], ["thai_cs", "泰语或英语客服", "t", yesno]],
+    more: r => `<b>工厂的自我介绍：</b>${esc(r.intro)}`},
+  creators: {name: "博主", count: () => S.raw.creators.length, rows: () => S.raw.creators, id: "id",
+    intro: "可以请来带货的 TikTok 博主（也叫“达人”）。第 2 步按这些资料给博主打分。“互动率”是看了视频的人里点赞、评论、分享的比例；“坑位费”是发一条视频收的固定费用，另外卖出去还要按售价给 15% 佣金。",
+    cols: [["id", "编号"], ["handle", "账号", "t", v => "@" + v.replace(/^mock_/, "")], ["country", "所在站点", "t", v => ({TH: "泰国", VN: "越南", MY: "马来西亚"})[v] || v], ["followers", "粉丝数"], ["avg_views_30d", "近 30 天平均播放"], ["engagement_rate_pct", "互动率（%）"], ["audience_age", "粉丝年龄", "t"], ["content_tags", "内容标签", "t", v => v.split("|").join("、")], ["past_categories", "带过的品类", "t", v => v.split("|").join("、")], ["shop_videos_90d", "近 90 天带货视频数"], ["gmv_90d_thb", "近 90 天带货成交额（泰铢）"], ["quoted_fee_thb", "坑位费（泰铢）"], ["violation_90d", "近 90 天违规", "t", v => v === "是" ? "有" : "没有"]],
+    more: r => `<b>最近的视频标题</b>（英文，因为博主在泰国）：<ul style="margin:4px 0 0;padding-left:18px">${r.recent_titles.split(" | ").map(t => `<li>${esc(t)}</li>`).join("")}</ul>`},
+  products: {name: "商品", count: () => S.raw.products.length, rows: () => S.raw.products, id: "product_id",
+    intro: "店里在卖的 12 个商品。第 3、4、5、7 步都会用到。“同类价格”是把同一类商品按价格从低到高排队：便宜的一档是排在 1/4 处的价格，中间是正中间的价格，贵的一档是排在 3/4 处的价格。",
+    cols: [["product_id", "编号"], ["name", "商品", "t", v => clean(v)], ["merchant_id", "商家"], ["category", "品类", "t"], ["cost_thb", "进货成本（泰铢）"], ["shipping_thb", "运费（泰铢）"], ["price_thb", "现价（泰铢）"], ["comp_p25_thb", "同类价格：便宜一档"], ["comp_median_thb", "同类价格：中间"], ["comp_p75_thb", "同类价格：贵一档"], ["lowest_30d_thb", "近 30 天最低价"], ["stock", "库存（件）"], ["rating", "买家评分（满分 5）"], ["daily_units", "平时每天卖几件"]]},
+  merchants: {name: "商家", count: () => S.raw.merchants.length, rows: () => S.raw.merchants, id: "merchant_id",
+    intro: "已经入驻托管业务的 8 家商家，他们自己负责发货和客服。第 6 步拿后 4 项去对标准。",
+    cols: [["merchant_id", "编号"], ["name", "商家", "t", v => clean(v)], ["main_category", "主营品类", "t"], ["orders_7d", "近 7 天订单"], ["late_ship_rate_pct", "发货超时比例（%）"], ["cancel_rate_pct", "订单取消比例（%）"], ["first_response_hours", "客服首次回复（小时）"], ["neg_review_rate_pct", "差评比例（%）"]],
+    more: r => `<b>在卖的商品：</b>${esc(S.raw.products.filter(p => p.merchant_id === r.merchant_id).map(p => p.product_id + " " + clean(p.name)).join("、"))}`},
+};
+
 const VIEWS = {
+  data() {
+    const tab = DATA[S.dataTab] ? S.dataTab : "leads", d = DATA[tab];
+    const tabs = Object.entries(DATA).map(([k, v]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" style="${k === tab ? "background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700" : ""}">${v.name}（${v.count()}）</button>`).join(" ");
+    let rows = d.rows().slice();
+    if (S.sort) { const c = d.cols.find(x => x[0] === S.sort.k); if (c) rows.sort((a, b) => (c[2] === "t" ? String(a[c[0]]).localeCompare(String(b[c[0]]), "zh") : Number(a[c[0]]) - Number(b[c[0]])) * S.sort.d); }
+    const head = d.cols.map(([k, label, t]) => `<th class="${t ? "" : "r"}"><button type="button" data-sort="${k}" style="all:unset;cursor:pointer;color:inherit">${esc(label)}${S.sort && S.sort.k === k ? (S.sort.d > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("");
+    const body = rows.map(r => `<tr>${d.cols.map(([k, , t, f]) => { const v = f ? f(r[k]) : r[k]; return `<td class="${t ? "" : "r num"}">${k === d.cols[1][0] ? "<b>" + esc(v) + "</b>" : esc(t ? v : (isNaN(+v) ? v : fmt(+v, String(v).includes(".") ? 1 : 0)))}</td>`; }).join("")}${d.more ? `<td style="min-width:200px"><details><summary>展开</summary><div class="small" style="margin-top:4px">${d.more(r)}</div></details></td>` : ""}</tr>`).join("");
+    return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">${tabs}</div>
+      <p class="read" style="font-size:15px;color:var(--ink);max-width:900px">${d.intro}</p><p class="read">点表头可以按这一列排序，再点一次反过来排；每行最后的“展开”看完整资料。所有名字和数字都是编的。</p>
+      <div class="scroll"><table class="stack"><thead><tr>${head}${d.more ? "<th>更多</th>" : ""}</tr></thead><tbody>${body}</tbody></table></div>`;
+  },
   leads() {
     const labels = S.raw.leadLabels, names = Object.keys(S.cur.leads[0].parts).map(n => n === "履约和客服" ? "发货和客服" : n);
     const rows = S.cur.leads.slice().sort((a, b) => b.total - a.total).map(l => {
@@ -488,7 +530,7 @@ const VIEWS = {
     }).join("");
     const cnt = b => S.cur.leads.filter(l => l.bucket === b).length;
     return `<p class="sumline">16 家工厂：优先联系 ${cnt("priority")} 家，先补资料 ${cnt("docs")} 家，交给运营看 ${cnt("review")} 家，暂不联系 ${cnt("skip")} 家。</p>
-      <p class="read">怎么看这张表：每行一家工厂，按总分从高到低排。分数条的颜色是 5 项分数各占多少。“对不对”一栏拿程序的分组去对标准答案。</p>${legend(names)}
+      <p class="read"><button type="button" data-go="data" data-tab="leads" data-scroll="1" style="min-height:36px">看 16 家工厂的完整资料</button></p><p class="read">怎么看这张表：每行一家工厂，按总分从高到低排。分数条的颜色是 5 项分数各占多少。“对不对”一栏拿程序的分组去对标准答案。</p>${legend(names)}
       <div class="scroll"><table class="stack"><thead><tr><th>工厂</th><th>总分</th><th>程序的分组</th><th>对不对</th><th>第一条私信</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   },
   creators() {
@@ -497,14 +539,14 @@ const VIEWS = {
     const tot = r => r.score ? Object.values(r.score).reduce((x, y) => x + y, 0) : -1;
     const rows = S.cur.creators.results.slice().sort((a, b) => order[a.bucket] - order[b.bucket] || tot(b) - tot(a)).map(r => {
       const c = raw[r.creator_id], l = lab[r.creator_id], yes = l && Number(l.should_invite) === 1;
-      return `<tr><td><b>@${esc(r.handle)}</b><div class="small">${esc(r.creator_id)} · 粉丝 ${fmt(+c.followers)} · 坑位费 ${fmt(+c.quoted_fee_thb)} 泰铢</div></td>
+      return `<tr><td><b>@${esc(r.handle.replace(/^mock_/, ""))}</b><div class="small">${esc(r.creator_id)} · 粉丝 ${fmt(+c.followers)} · 坑位费 ${fmt(+c.quoted_fee_thb)} 泰铢</div></td>
         <td style="min-width:140px">${r.score ? `<span class="num">${fmt(tot(r), 1)} 分</span>` + stack(names.map((n, i) => [n, Object.values(r.score)[i]])) : `<span class="small">没过门槛，不打分</span>`}</td>
         <td>${chip(KOL_BUCKET[r.bucket])}<div class="small">${esc(clean(r.reasons.slice(-1)[0] || ""))}</div></td>
         <td>${verdict(r.bucket, yes, "invite", "skip", "该请", "不该请")}${l ? `<div class="small">${esc(l.reason)}</div>` : ""}</td>
         <td style="min-width:90px"><details><summary>理由和草稿</summary><ul class="small" style="padding-left:16px;margin:4px 0">${r.reasons.map(x => `<li>${esc(clean(x))}</li>`).join("")}<li>${esc(clean(r.content_reason))}</li></ul>${r.draft ? `<div class="msg">${esc(r.draft)}</div><div class="small">${r.draft_check && r.draft_check.passed ? "检查通过" : "没通过检查，要运营改"}</div>` : ""}</details></td></tr>`;
     }).join("");
     return `<p class="sumline">30 位博主：推荐邀请 ${m.invite} 位，交给运营看 ${m.review} 位，不建议 ${m.skip} 位。</p>
-      <p class="read">怎么看这张表：每行一位博主，推荐的排在最前。分数条前 5 段是数据分（满分 70），最后一段红色是内容分（满分 30）。“对不对”一栏拿程序的分组去对标准答案，标准答案里该请的一共 ${m.positives} 位。邀请草稿是英文的，因为博主在泰国。</p>${legend(names)}
+      <p class="read"><button type="button" data-go="data" data-tab="creators" data-scroll="1" style="min-height:36px">看 30 位博主的完整资料</button></p><p class="read">怎么看这张表：每行一位博主，推荐的排在最前。分数条前 5 段是数据分（满分 70），最后一段红色是内容分（满分 30）。“对不对”一栏拿程序的分组去对标准答案，标准答案里该请的一共 ${m.positives} 位。邀请草稿是英文的，因为博主在泰国。</p>${legend(names)}
       <div class="scroll"><table class="stack"><thead><tr><th>博主</th><th>总分</th><th>程序的分组</th><th>对不对</th><th>理由和草稿</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   },
   pricing() {
@@ -668,6 +710,9 @@ document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "runA") { startRun("stub"); return; }
   if (t.id === "runB") { startRun("deepseek"); return; }
+  if (t.id === "peek") { go("data", true); return; }
+  if (t.dataset.tab) { S.dataTab = t.dataset.tab; S.sort = null; if (t.dataset.go) go(t.dataset.go, true); else render(); return; }
+  if (t.dataset.sort) { const k = t.dataset.sort; S.sort = S.sort && S.sort.k === k ? {k, d: -S.sort.d} : {k, d: 1}; render(); return; }
   if (t.dataset.choose) { $("#choose").scrollIntoView({behavior: "smooth"}); return; }
   if (t.dataset.rerun) { runNow(S.lastChange.replace("（还没重跑）", "")); return; }
   if (t.dataset.go) { go(t.dataset.go, true); return; }

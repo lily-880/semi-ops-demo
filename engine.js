@@ -115,6 +115,9 @@ async function boot() {
     creators: bundle["data/creators/creators.csv"],
     leads: bundle["data/leads/leads.csv"],
     leadLabels: bundle["data/leads/labels.csv"],
+    products: bundle["data/world/products.csv"],
+    merchants: bundle["data/world/merchants.csv"],
+    merchantMetrics: bundle["data/service/merchant_metrics.csv"],
   }});
 }
 
