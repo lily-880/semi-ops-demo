@@ -1,6 +1,7 @@
 /* 在后台线程里跑项目原本的 Python 代码（Pyodide），这样网页在等 DeepSeek 时不会卡住。
    和网页之间只用消息来往：
-     网页 → 这里：{type:"run", id, settings, mode:"stub"|"deepseek", key} / {type:"confirm", id, rows}
+     网页 → 这里：{type:"run", id, settings, mode:"stub"|"deepseek", key, unlocked} / {type:"confirm", id, rows} /
+                  {type:"week1", id, rows, seed, mode, key} / {type:"week2", id, settings, seed, mode, key}
      这里 → 网页：{type:"boot", pct, text} / {type:"ready", defaults, raw} / {type:"call", n} /
                   {type:"result", id, out} / {type:"error", id, message}
    体验者填的 DeepSeek key 只在一次运行里用，只发给 api.deepseek.com，不存任何地方。 */
@@ -18,13 +19,13 @@ self.fetch = async (input, init) => {
   return new Response(bytes, {status: 200, headers: {"Content-Type": "application/octet-stream"}});
 };
 
-let py = null, bridge = null, callCount = 0, currentKey = "";
+let py = null, bridge = null, callCount = 0, freshCount = 0, currentKey = "";
 const cache = new Map();  // 同一个问题不重复问 DeepSeek（改标准重跑时省时间、省钱）
 
 // Python 里的 openai 替身会同步调用它：后台线程里可以用同步请求
 self.ds_post = (url, body) => {
   if (!url.startsWith("https://api.deepseek.com/")) return JSON.stringify({status: 0, text: "只允许连接 api.deepseek.com"});
-  if (cache.has(body)) { callCount++; postMessage({type: "call", n: callCount, cached: true}); return cache.get(body); }
+  if (cache.has(body)) { callCount++; return cache.get(body); }
   let last = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const x = new XMLHttpRequest();
@@ -40,8 +41,8 @@ self.ds_post = (url, body) => {
     }
     if (last.status === 200 || (last.status >= 400 && last.status < 500 && last.status !== 429)) break;
   }
-  callCount++;
-  postMessage({type: "call", n: callCount});
+  callCount++; freshCount++;
+  postMessage({type: "call", n: freshCount});
   const out = JSON.stringify(last);
   if (last.status === 200) cache.set(body, out);
   return out;
@@ -127,13 +128,19 @@ self.onmessage = async (e) => {
   const m = e.data;
   await booting;
   try {
-    if (m.type === "run") {
-      callCount = 0;
-      currentKey = m.mode === "deepseek" ? m.key : "";
+    const key = m.mode === "deepseek" ? m.key : "";
+    if (m.type === "run" || m.type === "week1" || m.type === "week2") {
+      callCount = 0; freshCount = 0;
+      currentKey = key;
       const t = performance.now();
-      const out = JSON.parse(bridge.run(JSON.stringify(m.settings), m.mode, m.mode === "deepseek" ? m.key : ""));
+      let text;
+      if (m.type === "run") text = bridge.run(JSON.stringify(m.settings), m.mode, key, JSON.stringify(m.unlocked || []));
+      else if (m.type === "week1") text = bridge.week1(JSON.stringify(m.rows), m.seed, m.mode, key);
+      else text = bridge.week2(JSON.stringify(m.settings), m.seed, m.mode, key);
       currentKey = "";
+      const out = JSON.parse(text);
       out.ms = Math.round(performance.now() - t);
+      out.fresh = freshCount;
       postMessage({type: "result", id: m.id, out});
     } else if (m.type === "confirm") {
       postMessage({type: "result", id: m.id, out: JSON.parse(bridge.confirm(JSON.stringify(m.rows)))});

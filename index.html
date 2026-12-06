@@ -106,10 +106,10 @@ td.r,th.r{text-align:right}.scroll{overflow-x:auto}
 </style>
 <section class="band results" id="results" hidden aria-labelledby="res-h"><div class="wrap">
   <div class="cur" id="cur"></div>
-  <h2 id="res-h" style="margin-top:10px">这一遍跑出来的结果</h2>
+  <h2 id="res-h" style="margin-top:10px">进度</h2>
   <p class="fine" id="res-lead"></p>
   <div class="board" id="board"></div>
-  <p class="fine"><b>“选对了”“判对了”是和谁比？</b>做项目时，事先给每家工厂、每位博主、每条差评写好了标准答案（比如“这位博主该邀请，理由是……”），还在数据里故意藏了几个问题。程序跑完，拿结果去对标准答案。标准答案和藏的问题都是同一个人准备的，所以这些数只能说明程序按设计在工作，放到真实数据上会差一些。</p>
+  <p class="fine">这里不给每一步打“对”或“错”。一个决定好不好，要等你拍完板、模拟完一周，看店里卖了多少钱（成交额）、赚了多少钱（利润）才知道；再拿结果回头改规则，这才是真实工作里的做法。</p>
 </div></section>
 
 <style>
@@ -162,7 +162,8 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmt = (n, d = 0) => (n == null || isNaN(n)) ? "—" : Number(n).toLocaleString("zh-CN", {minimumFractionDigits: d, maximumFractionDigits: d});
 
 const S = {worker: null, ready: false, defaults: null, raw: {}, settings: {}, cur: null, prev: null, mode: "stub", key: "", step: "leads",
-           queue: {}, decisions: null, lastChange: "", dsReachable: null, busy: false, dirty: false, pending: new Map(), seq: 0};
+           queue: {}, decisions: null, lastChange: "", dsReachable: null, busy: false, dirty: false, pending: new Map(), seq: 0,
+           reached: 0, unlocked: [], week1: null, week2: null, seed: 1, use: {weights: true, explore: false, pricing: true, promo: true}};
 
 /* ---------- 8 个步骤：每一步先讲要解决什么问题，再讲程序怎么做 ---------- */
 const STEPS = [
@@ -203,8 +204,7 @@ const STEPS = [
    problem: "运营替商家投了 8 个广告（每个叫一个“广告计划”）。每天的数据一大堆，哪个出问题了、该怎么办？",
    how: ["拿最近 2 天的数据和之前比，找 4 种情况：",
          "<b>预算每天都花光、效果还好</b>：说明是机会，建议加预算。<b>点进来的人突然不买了</b>（转化率骤降）：建议查商品或暂停。<b>看到广告的人越来越不点</b>（点击率下降，多半是广告看腻了）：建议换广告素材。<b>花了钱却不出单</b>：建议暂停。",
-         "商品有安全隐患的（第 6 步会查出来），不管广告数据怎样，一律建议暂停。",
-         "做项目时，在广告数据里事先藏了 4 个问题，看程序能不能都找到、会不会把正常的当成有问题（误报）。"],
+         "商品有安全隐患的（第 6 步会查出来），不管广告数据怎样，一律建议暂停。"],
    knobs: [["DROP", "“骤降”怎么算", 0.3, 0.9, 0.05, "最近 2 天掉到平时的这个比例以下就算骤降。0.6 就是掉到平时的六成以下"], ["TARGET_ROAS", "广告至少要赚回几倍", 1, 6, 0.5, "每花 1 泰铢广告费，至少要带回这么多泰铢的成交（行话叫 ROAS）"]],
    ai: "找问题是程序按规则做的；大模型只写广告日报。"},
   {id: "service", name: "6 商家服务", title: "第 6 步：哪些商家要整改，买家在抱怨什么", group: "service",
@@ -213,13 +213,12 @@ const STEPS = [
          "把 40 条差评分成 5 类：质量问题、物流问题、和描述不符、客服问题、其他。",
          "带电的商品（充电宝、小电器），差评里提到发烫、冒烟、鼓包的，标成“安全隐患”。第 3、4、5 步都会为它让路：先别涨价、不报大促、广告暂停。"],
    knobs: [["max_late_ship_rate_pct", "发货超时比例上限（%）", 1, 10, 0.5, ""], ["max_cancel_rate_pct", "订单取消比例上限（%）", 1, 10, 0.5, ""], ["max_first_response_hours", "客服第一次回复最多等几小时", 2, 24, 1, ""], ["max_neg_review_rate_pct", "差评比例上限（%）", 1, 10, 0.5, ""]],
-   ai: "给差评分类、写整改提醒是大模型的活。关键词办法会被字面骗：“Delivery was fast but it stopped charging”（送得快，但两天后充不进电）里有 delivery（送货），就被分成了物流问题，其实是质量问题。12 月 6 日接上 DeepSeek 实测，40 条全部分对。"},
+   ai: "给差评分类、写整改提醒是大模型的活。关键词办法会被字面骗：“Delivery was fast but it stopped charging”（送得快，但两天后充不进电）里有 delivery（送货），就被分成了物流问题，其实是质量问题。大模型读得懂整句话，不容易被骗。"},
   {id: "gmv", name: "7 成交额异动", title: "第 7 步：成交额为什么突然变了", group: "gmv",
    problem: "成交额就是卖出去的总金额（行话叫 GMV）。有的商品这周突然涨了或跌了，要搞清楚为什么，才知道下一步怎么做。",
    how: ["比较最近 7 天和前 7 天，变化超过阈值（默认上下 15%）的商品才去查。",
          "成交额 = 看到商品的人数 × 看到的人里下单的比例 × 每单的金额。把变化拆到这三项上（行话分别叫流量、转化率、客单价），看是哪一项变了。",
-         "再按订单来源拆：博主视频、广告、买家自己搜到的。找到主要是哪条渠道。如果说是广告带来的，还会回到广告数据核对一下。",
-         "做项目时，事先给 4 个商品埋好了变化原因，看程序判得对不对。"],
+         "再按订单来源拆：博主视频、广告、买家自己搜到的。找到主要是哪条渠道。如果说是广告带来的，还会回到广告数据核对一下。"],
    knobs: [["FLAG_PCT", "变化超过多少才查（±%）", 5, 50, 5, ""]],
    ai: "原因是程序算出来的；大模型只写说明文字。"},
   {id: "weekly", name: "8 每周复盘", title: "第 8 步：把前面的发现汇总起来", group: "weekly",
@@ -232,10 +231,30 @@ const STEPS = [
    problem: "前面 8 步要对外做的事，比如发私信、调价、报名大促、调广告预算、暂停广告、发整改提醒，程序一件都不会自己做。全都排在这张清单里，等运营点头。",
    how: ["每一件都可以同意、否决，也可以先改数字或文字再同意。",
          "点“提交我的决定”以后，程序会按规则再检查一遍：比如把价格改到亏本、一次把广告预算加太多、在整改提醒里写错了数字，都会被拦下，并说明原因。",
-         "这个网页不连接任何真实店铺，同意了也只是记一笔，不会真的发出去。"]},
-  {id: "scores", name: "成绩单", title: "成绩单：程序判得准不准",
-   problem: "每一步的结果都可以拿去对事先写好的标准答案。这里把成绩放在一起看，再和我 12 月 6 日接上 DeepSeek 跑的那一次比一比。"},
+         "这个网页不连接任何真实店铺，同意了也只是记一笔，不会真的发出去。",
+         "拍完板进入下一步“模拟一周”：只有你同意、并且通过了检查的事，才会在模拟里生效。"]},
+  {id: "week1", name: "模拟一周", title: "模拟一周：你批准的事真的做下去，会怎样",
+   problem: "前面每一步只是“建议”，好不好要看结果。这一步假装你批准的事都执行了，模拟店里 12 月 8 日到 14 日这一周卖了多少钱、赚了多少钱。",
+   how: ["每个博主、商品、工厂都有一组<b>程序看不到的真实底子</b>：比如博主的粉丝到底买不买账、商品涨价以后销量掉多少。程序打分只能看表面数据，就像现实里一样。",
+         "这一周会发生 2～3 件<b>意外事件</b>，比如高温、竞争对手降价、某个视频突然爆了。接了 DeepSeek 时由它按当周情况编，并说明理由；没接时从事件库里随机抽。",
+         "再加上一点<b>随机波动</b>。同样的“随机种子”结果完全一样，方便复现。",
+         "同时在完全一样的条件下，算一遍“<b>什么都不做</b>”，两者一比，就是你这些决定带来的变化。还会算出每一步各贡献了多少。"]},
+  {id: "review", name: "复盘和优化", title: "复盘：从这一周的结果，反过来改规则",
+   problem: "模拟出来的结果能告诉我们：哪些判断标准真的有用，哪些想错了。这一步让程序拿结果回头检查三件事，给出下周的改法，改不改由你决定。",
+   how: ["<b>找博主</b>：发了视频的博主里，看每一项分数和“每 1000 次播放卖出几件”有没有关系。真能预测带货的那一项，下周多给几分；没关系或反着来的，少给几分。",
+         "<b>定价</b>：这周调过价的商品，扣掉意外事件的影响以后，看“价格变了多少、销量变了多少”，算出这个商品对价格有多敏感。下周就按测出来的敏感度，挑利润最高的价格。",
+         "<b>大促</b>：参加了的商品，实际多卖的件数和事先预估的比一比，校准“这个品类对折扣反应有多大”的假设。",
+         "样本很小、只有一周，一次运气就可能误导，所以每次只小步调整。"]},
+  {id: "week2", name: "第二周对比", title: "第二周：新规则真的更好吗",
+   problem: "改了规则，要证明它真的更好，不能拿第二周和第一周比（每周的情况不一样）。公平的比法是：同一周、同样的意外事件和随机波动，老规则和新规则各做一遍决定、各跑一遍，看谁赚得多。",
+   how: ["老规则就是你第一周用的标准；新规则是上一步你选中的改法。",
+         "两边都按“程序建议的全部同意”来做决定，这样比的只是规则本身，不是你的手气。",
+         "第一周答应入驻的工厂，这一周开始卖货，两边都算上。",
+         "一周的输赢可能是运气，所以再换 20 个随机的一周各比一次，看新规则赢了几次。"]},
 ];
+const ORDER = STEPS.filter(s => s.id !== "data").map(s => s.id);
+const STEP_MODULE = {leads: "leads", creators: "creators", ads: "ads", service: "service", gmv: "gmv", weekly: "weekly"};
+const idx = id => ORDER.indexOf(id) + 1;
 const STEP = Object.fromEntries(STEPS.map(s => [s.id, s]));
 const LEAD_BUCKET = {priority: ["优先联系", "c-good"], docs: ["先补资料", "c-mid"], review: ["交给运营看", "c-mid"], skip: ["暂不联系", "c-plain"]};
 const KOL_BUCKET = {invite: ["推荐邀请", "c-good"], review: ["交给运营看", "c-mid"], skip: ["不建议", "c-plain"]};
@@ -265,9 +284,8 @@ function startWorker() {
       $("#status").textContent = S.cur ? "" : "准备好了，选一种方式开始。";
       renderChoose();
     } else if (m.type === "call") {
-      const est = S.estCalls || 100;
-      $("#prog").style.width = Math.min(98, m.n / est * 100) + "%";
-      $("#status").textContent = `已经问了 DeepSeek ${m.n} 次（一共大约 ${est} 次）…`;
+      $("#prog").style.width = (5 + 90 * (1 - Math.exp(-m.n / 25))) + "%";
+      $("#status").textContent = `正在问 DeepSeek：已经问了 ${m.n} 次…`;
     } else if (m.type === "result" || m.type === "error") {
       const p = S.pending.get(m.id); S.pending.delete(m.id);
       if (p) m.type === "result" ? p.resolve(m.out) : p.reject(new Error(m.message));
@@ -336,84 +354,106 @@ async function startRun(mode) {
     $("#keymsg").textContent = "key 可以用。";
     S.key = key;
   }
-  S.mode = mode;
-  await runNow(mode === "deepseek" ? "接上 DeepSeek 跑了一遍" : "不用大模型跑了一遍", true);
+  S.mode = mode; S.reached = 1; S.unlocked = mode === "deepseek" ? ["leads"] : [];
+  S.week1 = S.week2 = null; S.queue = {}; S.decisions = null; S.prev = null; S.step = "leads";
+  await runNow(mode === "deepseek" ? "接上 DeepSeek，开始第 1 步" : "不用大模型，开始第 1 步", true);
 }
+function setStatus(pct, text) { $("#prog").style.width = pct + "%"; $("#status").textContent = text; }
 async function runNow(why, fromChoose) {
   S.busy = true; renderChoose(); renderCur();
   const ds = S.mode === "deepseek";
-  $("#prog").style.width = ds ? "2%" : "60%";
-  $("#status").textContent = ds ? "正在问 DeepSeek…（1～2 分钟，可以先往下翻）" : "正在跑 8 个步骤…";
+  setStatus(ds ? 5 : 60, ds ? "正在问 DeepSeek…" : "正在跑…");
   try {
-    const out = await ask({type: "run", settings: S.settings, mode: S.mode, key: ds ? S.key : ""});
-    if (!S.estCalls) S.estCalls = out.usage.calls;
-    S.prev = S.cur; S.cur = out; S.lastChange = why; S.decisions = null; S.dirty = false;
-    $("#prog").style.width = "100%";
+    const out = await ask({type: "run", settings: S.settings, mode: S.mode, key: ds ? S.key : "", unlocked: S.unlocked});
+    S.prev = S.cur; S.cur = out; S.lastChange = why; S.dirty = false;
     const u = out.usage;
-    $("#status").textContent = ds
-      ? `跑完了：问了 DeepSeek ${u.calls} 次${u.failures ? `，其中 ${u.failures} 次失败、改用了模板` : ""}，用时 ${fmt(out.ms / 1000, 0)} 秒。`
-      : `跑完了，用时 ${fmt(out.ms / 1000, 1)} 秒。`;
+    setStatus(100, ds ? (out.fresh ? `做完了：这次新问了 DeepSeek ${out.fresh} 次${u.failures ? `（${u.failures} 次失败，改用了模板）` : ""}，用时 ${fmt(out.ms / 1000, 0)} 秒。` : `做完了：这一步不用新问 DeepSeek（问过的问题直接用之前的回答）。`)
+                      : `做完了，用时 ${fmt(out.ms / 1000, 1)} 秒。`);
     showResults(fromChoose);
   } catch (e) {
-    $("#status").textContent = "运行出错：" + e.message;
+    setStatus(100, "运行出错：" + e.message);
   } finally {
     S.busy = false; renderChoose(); renderCur();
+    if (S.cur && !$("#mainband").hidden) { renderBoard(); renderNav(); render(); }
   }
 }
+async function advance(id) {
+  // 往前走一步：接 DeepSeek 时，这一步要用模型的部分现在才去问
+  const k = idx(id);
+  if (k !== S.reached + 1 || S.busy) return;
+  if (id === "review" && !S.week1) return;
+  if (id === "week2" && !S.week1) return;
+  S.reached = k;
+  const m = STEP_MODULE[id];
+  S.step = id;
+  if (S.mode === "deepseek" && m && !S.unlocked.includes(m)) {
+    S.unlocked.push(m);
+    renderNav(); render();
+    await runNow(`接上 DeepSeek 做“${STEP[id].name}”`);
+  } else { renderBoard(); renderNav(); render(); }
+}
 
-/* ---------- 跑完以后：结果总览 ---------- */
+/* ---------- 进度总览 ---------- */
 function showResults(scroll) {
   $("#results").hidden = false; $("#stepsnav").hidden = false; $("#mainband").hidden = false;
   renderCur(); renderBoard(); renderNav(); render();
-  if (scroll) $("#results").scrollIntoView({behavior: "smooth", block: "start"});
+  if (scroll) window.scrollTo({top: $("#stepsnav").offsetTop, behavior: "smooth"});
 }
 function rerunBtn() { return S.dirty ? `<button type="button" class="btn-main" data-rerun="1" style="margin-bottom:8px" ${S.busy ? "disabled" : ""}>按新标准再问一遍 DeepSeek</button>` : ""; }
 function renderCur() {
   const slot = $("#rerun-slot"); if (slot) slot.innerHTML = rerunBtn();
   if (!S.cur) return;
-  const ds = S.mode === "deepseek";
-  $("#cur").innerHTML = `<span class="small">现在这份结果是用 <b>${esc(MODE_NAME[S.cur.backend === "deepseek" ? "deepseek" : "stub"])}</b> 跑的。</span>
+  $("#cur").innerHTML = `<span class="small">现在用的是 <b>${esc(MODE_NAME[S.mode])}</b>。</span>
     ${S.dirty ? `<button type="button" class="btn-main" data-rerun="1" ${S.busy ? "disabled" : ""}>你改了标准：按新标准再问一遍 DeepSeek</button>` : ""}
-    <button type="button" data-choose="1">换一种方式跑</button>`;
+    <button type="button" data-choose="1">换一种方式，从头开始</button>`;
 }
-function guardOk(c) { const r = c.eval_rows.find(x => x[0] === "定价"); return r ? r[2] : ""; }
 function boardCells(c) {
-  const l = c.lead_metrics, k = c.creator_metrics, a = c.ads_metrics, g = c.gmv_metrics, sv = c.service_metrics;
+  const cnt = (arr, k, v) => arr.filter(x => x[k] === v).length;
   const pr = c.pricing, moves = pr.filter(x => x.needs_action).length, loss = pr.filter(x => x.unit_profit < 0).length;
-  const [gok, gall] = guardOk(c).split("/");
   const promo = c.promo, eligible = promo.items.filter(i => i.eligible).length;
-  const leadHits = Math.round(l.precision * l.priority), covered = Math.round(l.coverage * l.positives);
+  const k = c.creator_metrics, sv = c.service, gm = c.gmv.diagnoses.filter(d => d.flagged).length;
+  const flag = (S.settings.gmv && S.settings.gmv.FLAG_PCT) ?? S.defaults.gmv.FLAG_PCT;
+  const w1 = S.week1 && S.week1.week, w2 = S.week2;
   return [
-    ["leads", "1 挑工厂", `列为优先联系 ${l.priority} 家，${leadHits} 家选对了`, covered === l.positives ? `标准答案里该联系的 ${l.positives} 家，一家都没被直接放弃` : `标准答案里该联系的 ${l.positives} 家，有 ${l.positives - covered} 家被直接放弃了`],
-    ["creators", "2 找博主", `推荐 ${k.invite} 位，${k.invite_hits} 位选对了`, `该请的 ${k.positives} 位里推荐了 ${k.invite_hits} 位（第一批只寄 ${k.sample_quota} 份样品）；${k.missed.length ? `漏掉 ${k.missed.length} 位` : "一位没漏"}`],
-    ["pricing", "3 定价", `${moves} 个商品建议调价${loss ? `，${loss} 个现在卖一件亏一件` : ""}`, `${gok} / ${gall} 个建议价通过了价格规则检查（不亏本、一次不超过上限、不比同类贵太多）`],
-    ["promo", "4 大促补贴", `${eligible} 个商品能报名`, `补贴花了 ${fmt(promo.spent)} 泰铢，预算 ${fmt(promo.budget)}`],
-    ["ads", "5 广告", `藏的 ${a.planted} 个问题找到 ${a.hits} 个`, `误报 ${a.false_alarms.length} 个`],
-    ["service", "6 商家服务", `${sv.total} 条差评分对 ${sv.correct} 条`, `${sv.flagged_merchants.length} 家商家要整改；${sv.safety_alerts.length} 个商品有安全隐患`],
-    ["gmv", "7 成交额异动", `埋的 ${g.planted} 个原因判对 ${g.hits} 个`, `误报 ${g.false_alarms.length} 个`],
+    ["leads", "1 挑工厂", `优先联系 ${cnt(c.leads, "bucket", "priority")} 家，先补资料 ${cnt(c.leads, "bucket", "docs")} 家`, `交给运营看 ${cnt(c.leads, "bucket", "review")} 家，暂不联系 ${cnt(c.leads, "bucket", "skip")} 家`],
+    ["creators", "2 找博主", `推荐邀请 ${k.invite} 位`, `交给运营看 ${k.review} 位，不建议 ${k.skip} 位`],
+    ["pricing", "3 定价", `${moves} 个商品建议调价`, loss ? `${loss} 个商品现在卖一件亏一件` : "没有亏本的商品"],
+    ["promo", "4 大促补贴", `${eligible} 个商品能报名`, `补贴花 ${fmt(promo.spent)} 泰铢，预算 ${fmt(promo.budget)}`],
+    ["ads", "5 广告", `${c.ads.findings.length} 个广告有情况`, `建议暂停 ${c.actions.filter(a => a.kind === "pause_campaign").length} 个`],
+    ["service", "6 商家服务", `${sv.notices.length} 家商家要整改`, `${sv.safety.length} 个商品有安全隐患`],
+    ["gmv", "7 成交额异动", `${gm} 个商品变化超过 ±${flag}%`, "找出了每个的主要原因"],
     ["weekly", "8 每周复盘", `${c.weekly.focus.length} 个商品要重点关注`, c.weekly.focus.length ? `比如 ${c.weekly.focus[0].label} 同时被 ${c.weekly.focus[0].flags.length} 处点名` : ""],
-    ["queue", "你来拍板", `${c.actions.length} 件事等你决定`, "程序自己一件都不做"],
-    ["scores", "成绩单", "把成绩放在一起看", "再和 12 月 6 日接 DeepSeek 跑的那次比一比"],
+    ["queue", "你来拍板", `${c.actions.length} 件事等你决定`, `你已经同意 ${Object.values(S.queue).filter(q => q.answer === "Y").length} 件`],
+    ["week1", "模拟一周", w1 ? `成交额 ${fmt(w1.gmv)}，利润 ${fmt(w1.profit)}` : "还没模拟", w1 ? `什么都不做：成交额 ${fmt(w1.baseline.gmv)}，利润 ${fmt(w1.baseline.profit)}` : "拍完板以后来这里"],
+    ["review", "复盘和优化", S.week1 ? "3 处可以改的地方" : "模拟完才有", S.week1 ? "博主打分、定价、大促" : ""],
+    ["week2", "第二周对比", w2 ? `新规则利润 ${w2.new.profit >= w2.old.profit ? "多" : "少"} ${fmt(Math.abs(w2.new.profit - w2.old.profit))} 泰铢` : "还没跑", w2 ? `20 个随机的一周里，新规则赢了 ${w2.robust.profit_wins} 次` : ""],
   ];
 }
 function renderBoard() {
   const now = boardCells(S.cur), before = S.prev ? Object.fromEntries(boardCells(S.prev).map(x => [x[0], x])) : {};
-  $("#res-lead").innerHTML = `10 张卡片对应下面的 10 步，点一张直接跳过去看。${S.prev ? "和上一次比有变化的，会用红字标出“上一次”。" : ""}`;
+  $("#res-lead").innerHTML = `一共 12 步，要按顺序一步一步走，还没走到的先锁着。点一张卡片可以跳回看过的步骤。${S.prev ? "改了标准以后有变化的，会用红字标出“上一次”。" : ""}`;
   $("#board").innerHTML = now.map(([id, t, big, small]) => {
-    const old = before[id] && (before[id][2] !== big || before[id][3] !== small) ? `<span class="chg">上一次：${esc(before[id][2])}${before[id][3] !== small ? "；" + esc(before[id][3]) : ""}</span>` : "";
-    return `<button type="button" data-go="${id}"><span class="t">${esc(t)}</span><b>${esc(clean(big))}</b><span class="s">${esc(clean(small))}</span>${old}</button>`;
+    const open = idx(id) <= S.reached;
+    const old = open && before[id] && (before[id][2] !== big || before[id][3] !== small) ? `<span class="chg">上一次：${esc(clean(before[id][2]))}</span>` : "";
+    return open
+      ? `<button type="button" data-go="${id}" ${id === S.step ? 'style="outline:3px solid var(--ink);outline-offset:-3px"' : ""}><span class="t">${esc(t)}</span><b>${esc(clean(big))}</b><span class="s">${esc(clean(small))}</span>${old}</button>`
+      : `<button type="button" disabled style="cursor:default;opacity:.55"><span class="t">${esc(t)}</span><b>还没走到</b></button>`;
   }).join("");
 }
 
 /* ---------- 步骤导航 ---------- */
 function renderNav() {
-  $("#nav").innerHTML = STEPS.filter(s => S.cur || s.id === "data").map(s => `<button type="button" data-go="${s.id}" id="nav-${s.id}" aria-current="${s.id === S.step ? "step" : "false"}">${esc(s.name)}</button>`).join("");
+  $("#nav").innerHTML = STEPS.filter(s => S.cur || s.id === "data").map(s => {
+    const open = s.id === "data" || idx(s.id) <= S.reached;
+    return `<button type="button" data-go="${s.id}" id="nav-${s.id}" aria-current="${s.id === S.step ? "step" : "false"}" ${open ? "" : 'disabled title="还没走到这一步"'}>${esc(s.name)}</button>`;
+  }).join("");
 }
 function go(id, scroll) {
   if (!STEP[id]) id = "leads";
   if (!S.cur && id !== "data") { $("#choose").scrollIntoView({behavior: "smooth"}); return; }
+  if (id !== "data" && idx(id) > S.reached) { if (idx(id) === S.reached + 1) { advance(id).then(() => scroll && window.scrollTo({top: $("#stepsnav").offsetTop, behavior: "smooth"})); } return; }
   $("#stepsnav").hidden = false; $("#mainband").hidden = false;
-  S.step = id; renderNav(); render();
+  S.step = id; renderNav(); renderBoard(); render();
   const btn = $("#nav-" + id); if (btn) btn.scrollIntoView({block: "nearest", inline: "center"});
   if (scroll) window.scrollTo({top: $("#stepsnav").offsetTop, behavior: "smooth"});
 }
@@ -421,21 +461,30 @@ function render() {
   const s = STEP[S.step];
   const side = `<aside class="side"><h2>${esc(s.title)}</h2>
     <h3>要解决什么问题</h3><p>${s.problem}</p>
-    ${s.how ? `<h3>${s.id === "queue" ? "怎么做" : "程序怎么做"}</h3><ol>${s.how.map(x => `<li>${x}</li>`).join("")}</ol>` : ""}
+    ${s.how ? `<h3>${["queue", "week1", "review", "week2"].includes(s.id) ? "怎么做" : "程序怎么做"}</h3><ol>${s.how.map(x => `<li>${x}</li>`).join("")}</ol>` : ""}
     ${s.ai ? aiNote(s) : ""}
     ${s.knobs ? knobsHTML(s) : ""}${s.knobs ? diffHTML() : ""}</aside>`;
   if (s.id === "data") { $("#view").innerHTML = `<div class="side" style="max-width:900px"><h2>${esc(s.title)}</h2><p>${s.problem}</p></div><section class="main">${VIEWS.data()}</section>${navNext(s.id)}`; return; }
-  $("#view").innerHTML = `<div class="page">${side}<section class="main" aria-live="polite">${VIEWS[s.id]()}</section></div>${navNext(s.id)}`;
+  const busy = S.busy && S.mode === "deepseek" ? `<div class="diff" role="status"><b>正在问 DeepSeek…</b> 这一步要用模型的部分正在跑，进度见页面上方。跑完这里会自动更新。</div>` : "";
+  $("#view").innerHTML = `<div class="page">${side}<section class="main" aria-live="polite">${busy}${VIEWS[s.id]()}</section></div>${navNext(s.id)}`;
 }
 function aiNote(s) {
-  const ds = S.cur && S.cur.backend === "deepseek";
-  const now = /不用大模型/.test(s.ai) ? "" : (ds ? "这次是 DeepSeek 在做这些活。" : "这次没接大模型，这些活是用关键词和固定模板做的。");
+  const m = STEP_MODULE[s.id];
+  const ds = S.mode === "deepseek" && m && S.unlocked.includes(m);
+  const now = /不用大模型/.test(s.ai) ? "" : (ds ? "这一步是 DeepSeek 在做这些活。" : S.mode === "deepseek" ? "这一步还没轮到 DeepSeek。" : "这次没接大模型，这些活是用关键词和固定模板做的。");
   return `<div class="ai"><b>大模型在这一步做什么</b><br>${esc(s.ai)}${now ? `<br><span class="small">${esc(now)}</span>` : ""}</div>`;
 }
 function navNext(id) {
   if (!S.cur) return `<div style="margin-top:28px;border-top:1px solid var(--line);padding-top:14px"><button type="button" class="btn-main" data-choose="1">看完了，回到上面选一种方式开始跑 ↑</button></div>`;
   const i = STEPS.findIndex(s => s.id === id), n = STEPS[i + 1], p = STEPS[i - 1];
-  return `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px">${p ? `<button type="button" data-go="${p.id}" data-scroll="1">← ${esc(p.name)}</button>` : "<span></span>"}${n ? `<button type="button" class="btn-main" data-go="${n.id}" data-scroll="1">下一步：${esc(n.name)} →</button>` : ""}</div>`;
+  let nextBtn = "";
+  if (n) {
+    const blocked = (n.id === "review" && !S.week1) || (n.id === "week2" && !S.week1);
+    const ds = S.mode === "deepseek" && STEP_MODULE[n.id] && !S.unlocked.includes(STEP_MODULE[n.id]);
+    nextBtn = blocked ? `<span class="small">先在上面点“开始模拟这一周”，再进入下一步。</span>`
+      : `<button type="button" class="btn-main" data-go="${n.id}" data-scroll="1" ${S.busy ? "disabled" : ""}>下一步：${esc(n.name)} →${ds ? "（会问 DeepSeek）" : ""}</button>`;
+  }
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px">${p ? `<button type="button" data-go="${p.id}" data-scroll="1">← ${esc(p.name)}</button>` : "<span></span>"}${nextBtn}</div>`;
 }
 function showVal(v, step, unit) { return unit === "%" ? (v * 100).toFixed(0) + "%" : fmt(v, step < 1 ? (step < 0.1 ? 2 : 1) : 0); }
 function knobsHTML(s) {
@@ -536,13 +585,12 @@ const VIEWS = {
       return `<tr><td><b>${esc(clean(l.name))}</b><div class="small">${esc(l.lead_id)} · ${esc(l.category)}</div></td>
         <td style="min-width:140px"><span class="num">${fmt(l.total, 1)} 分</span>${stack(Object.values(l.parts).map((v, i) => [names[i], v]))}</td>
         <td>${chip(LEAD_BUCKET[l.bucket])}${l.missing_docs.length ? `<div class="small">缺：${esc(l.missing_docs.join("、"))}</div>` : ""}</td>
-        <td>${verdict(l.bucket, yes, "priority", "skip", "该联系", "不该联系")}${lab ? `<div class="small">${esc(lab.reason)}</div>` : ""}</td>
         <td>${l.message ? `<details><summary>看私信</summary><div class="msg">${esc(l.message)}</div><div class="small">${l.check_passed ? "检查通过" : "没通过检查，要运营改：" + esc(l.issues.join("；"))}</div></details>` : `<span class="small">不写</span>`}</td></tr>`;
     }).join("");
     const cnt = b => S.cur.leads.filter(l => l.bucket === b).length;
     return `<p class="sumline">16 家工厂：优先联系 ${cnt("priority")} 家，先补资料 ${cnt("docs")} 家，交给运营看 ${cnt("review")} 家，暂不联系 ${cnt("skip")} 家。</p>
-      <p class="read"><button type="button" data-go="data" data-tab="merchants" data-anchor="t-leads" style="min-height:36px">看 16 家工厂的完整资料</button></p><p class="read">怎么看这张表：每行一家工厂，按总分从高到低排。分数条的颜色是 5 项分数各占多少。“对不对”一栏拿程序的分组去对标准答案。</p>${legend(names)}
-      <div class="scroll"><table class="stack"><thead><tr><th>工厂</th><th>总分</th><th>程序的分组</th><th>对不对</th><th>第一条私信</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <p class="read"><button type="button" data-go="data" data-tab="merchants" data-anchor="t-leads" style="min-height:36px">看 16 家工厂的完整资料</button></p><p class="read">怎么看这张表：每行一家工厂，按总分从高到低排。分数条的颜色是 5 项分数各占多少。这些工厂招进来以后卖得怎么样，要到“模拟一周”才知道。</p>${legend(names)}
+      <div class="scroll"><table class="stack"><thead><tr><th>工厂</th><th>总分</th><th>程序的分组</th><th>第一条私信</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   },
   creators() {
     const raw = Object.fromEntries(S.raw.creators.map(r => [r.id, r])), lab = S.cur.creator_labels, m = S.cur.creator_metrics;
@@ -553,12 +601,11 @@ const VIEWS = {
       return `<tr><td><b>@${esc(r.handle.replace(/^mock_/, ""))}</b><div class="small">${esc(r.creator_id)} · 粉丝 ${fmt(+c.followers)} · 坑位费 ${fmt(+c.quoted_fee_thb)} 泰铢</div></td>
         <td style="min-width:140px">${r.score ? `<span class="num">${fmt(tot(r), 1)} 分</span>` + stack(names.map((n, i) => [n, Object.values(r.score)[i]])) : `<span class="small">没过门槛，不打分</span>`}</td>
         <td>${chip(KOL_BUCKET[r.bucket])}<div class="small">${esc(clean(r.reasons.slice(-1)[0] || ""))}</div></td>
-        <td>${verdict(r.bucket, yes, "invite", "skip", "该请", "不该请")}${l ? `<div class="small">${esc(l.reason)}</div>` : ""}</td>
         <td style="min-width:90px"><details><summary>理由和草稿</summary><ul class="small" style="padding-left:16px;margin:4px 0">${r.reasons.map(x => `<li>${esc(clean(x))}</li>`).join("")}<li>${esc(clean(r.content_reason))}</li></ul>${r.draft ? `<div class="msg">${esc(r.draft)}</div><div class="small">${r.draft_check && r.draft_check.passed ? "检查通过" : "没通过检查，要运营改"}</div>` : ""}</details></td></tr>`;
     }).join("");
     return `<p class="sumline">30 位博主：推荐邀请 ${m.invite} 位，交给运营看 ${m.review} 位，不建议 ${m.skip} 位。</p>
-      <p class="read"><button type="button" data-go="data" data-tab="creators" data-scroll="1" style="min-height:36px">看 30 位博主的完整资料</button></p><p class="read">怎么看这张表：每行一位博主，推荐的排在最前。分数条前 5 段是数据分（满分 70），最后一段红色是内容分（满分 30）。“对不对”一栏拿程序的分组去对标准答案，标准答案里该请的一共 ${m.positives} 位。邀请草稿是英文的，因为博主在泰国。</p>${legend(names)}
-      <div class="scroll"><table class="stack"><thead><tr><th>博主</th><th>总分</th><th>程序的分组</th><th>对不对</th><th>理由和草稿</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <p class="read"><button type="button" data-go="data" data-tab="creators" data-scroll="1" style="min-height:36px">看 30 位博主的完整资料</button></p><p class="read">怎么看这张表：每行一位博主，推荐的排在最前。分数条前 5 段是数据分（满分 70），最后一段红色是内容分（满分 30）。被请的博主到底能卖多少，要到“模拟一周”才知道。邀请草稿是英文的，因为博主在泰国。</p>${legend(names)}
+      <div class="scroll"><table class="stack"><thead><tr><th>博主</th><th>总分</th><th>程序的分组</th><th>理由和草稿</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   },
   pricing() {
     const rows = S.cur.pricing.map(s => {
@@ -599,31 +646,32 @@ const VIEWS = {
       <div class="scroll"><table class="stack"><thead><tr><th>商品</th><th>能不能报名</th><th>补贴多少</th><th>每 1 泰铢补贴换来的成交</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   },
   ads() {
-    const a = S.cur.ads, m = S.cur.ads_metrics;
+    const a = S.cur.ads;
     const cards = a.findings.map(f => `<div class="card"><h4>${esc(clean(f.subject))}</h4><span class="chip ${f.priority === "高" ? "c-bad" : "c-mid"}">${esc(f.type_label)}</span>
       <ul>${f.facts.map(x => `<li>${esc(clean(x))}</li>`).join("")}</ul><p style="margin:8px 0 0"><b>建议：</b>${esc(clean(f.suggestion))}</p>${f.hold ? `<p class="small c-bad">${esc(clean(f.hold))}</p>` : ""}</div>`).join("");
     return `<p class="sumline">8 个广告里，${a.findings.length} 个有情况。</p>
-      <p class="read">事先藏了 ${m.planted} 个问题，找到 ${m.hits} 个${m.false_alarms.length ? `；误报 ${m.false_alarms.length} 个（${esc(m.false_alarms.join("、"))}），也就是把正常的当成了有问题` : "，没有误报"}${m.missed.length ? `；漏掉：${esc(m.missed.join("、"))}` : ""}。卡片里的 ROAS 是“每花 1 泰铢广告费带回多少泰铢成交”。</p>
+      <p class="read">卡片里的 ROAS 是“每花 1 泰铢广告费带回多少泰铢成交”。这些建议执行以后效果怎样，到“模拟一周”看。</p>
       <div class="cards">${cards || "<p>这次没找到异常。</p>"}</div>
       <h3>广告日报</h3><details><summary>展开看全文</summary><div class="msg">${esc(a.report)}</div></details>`;
   },
   service() {
-    const sv = S.cur.service, m = S.cur.service_metrics;
+    const sv = S.cur.service;
     const mrows = sv.merchants.map(x => {
       const b = x.breaches.join(" "), red = k => b.includes(k) ? "c-bad" : "";
       return `<tr><td><b>${esc(clean(x.name))}</b><div class="small">${esc(x.merchant_id)}</div></td><td class="r num ${red("发货")}">${fmt(x.late_ship_rate_pct, 1)}%</td><td class="r num ${red("取消")}">${fmt(x.cancel_rate_pct, 1)}%</td><td class="r num ${red("响应")}">${fmt(x.first_response_hours)} 小时</td><td class="r num ${red("差评")}">${fmt(x.neg_review_rate_pct, 1)}%</td><td>${x.level === "正常" ? `<span class="chip c-good">达标</span>` : `<span class="chip ${x.level === "高" ? "c-bad" : "c-mid"}">要整改（${x.level === "高" ? "严重" : "一般"}）</span>`}</td></tr>`;
     }).join("");
     const safety = sv.safety.map(s => `<div class="card" style="border-color:var(--red)"><h4 class="c-bad">安全隐患：${esc(clean(s.product_label))}</h4><p style="margin:0" class="small">差评 ${esc(s.review_ids.join("、"))} 里提到：${esc(s.signs.join("、"))}</p></div>`).join("");
-    const rrows = sv.reviews.map(r => `<tr><td class="num">${esc(r.review_id)}</td><td>${esc(r.text)}</td><td>${esc(r.predicted)}</td><td>${esc(r.label)} <b class="${r.predicted === r.label ? "c-good" : "c-bad"}">${r.predicted === r.label ? "✓" : "✗"}</b></td></tr>`).join("");
+    const rrows = sv.reviews.map(r => `<tr><td class="num">${esc(r.review_id)}</td><td>${esc(r.text)}</td><td>${esc(r.predicted)}</td></tr>`).join("");
+    const byCat = {}; sv.reviews.forEach(r => { byCat[r.predicted] = (byCat[r.predicted] || 0) + 1; });
     const notices = sv.notices.map(n => `<details><summary>给 ${esc(clean(n.name))} 的整改提醒</summary><div class="msg">${esc(n.message)}</div></details>`).join("");
     return (safety ? `<div class="cards" style="margin-bottom:12px">${safety}</div>` : "") +
       `<h3>8 家商家的服务指标</h3><p class="read">红字是没达到标准的那一项。</p>
       <div class="scroll"><table class="stack"><thead><tr><th>商家</th><th class="r">发货超时</th><th class="r">订单取消</th><th class="r">客服首次回复</th><th class="r">差评</th><th>结论</th></tr></thead><tbody>${mrows}</tbody></table></div>${notices}
-      <h3>40 条差评分类：分对 ${m.correct} 条</h3><p class="read">差评是买家用英文写的。✗ 表示程序分的类和标准答案不一样。</p>
-      <details><summary>展开 40 条差评</summary><div class="scroll"><table class="stack"><thead><tr><th>编号</th><th>差评原文</th><th>程序分的类</th><th>标准答案</th></tr></thead><tbody>${rrows}</tbody></table></div></details>`;
+      <h3>40 条差评分成了这几类</h3><p class="read">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} ${v} 条`).join("，")}。差评是买家用英文写的。</p>
+      <details><summary>展开 40 条差评</summary><div class="scroll"><table class="stack"><thead><tr><th>编号</th><th>差评原文</th><th>程序分的类</th></tr></thead><tbody>${rrows}</tbody></table></div></details>`;
   },
   gmv() {
-    const g = S.cur.gmv, m = S.cur.gmv_metrics, flag = (S.settings.gmv && S.settings.gmv.FLAG_PCT) ?? S.defaults.gmv.FLAG_PCT;
+    const g = S.cur.gmv, flag = (S.settings.gmv && S.settings.gmv.FLAG_PCT) ?? S.defaults.gmv.FLAG_PCT;
     const maxAbs = Math.max(60, ...g.diagnoses.map(d => Math.abs(d.change_pct)));
     const word = {traffic: "看到的人变了（流量）", conversion: "下单的比例变了（转化率）", aov: "每单金额变了（客单价）"};
     const bars = g.diagnoses.map(d => {
@@ -635,9 +683,8 @@ const VIEWS = {
         <td class="r num ${d.flagged ? "c-bad" : ""}">${d.change_pct > 0 ? "+" : ""}${fmt(d.change_pct, 1)}%</td>
         <td>${d.flagged ? `<b>${esc(word[d.factor] || d.factor)}</b>，主要来自${esc(d.channel)}<ul class="small" style="padding-left:16px;margin:4px 0">${d.facts.map(f => `<li>${esc(clean(f))}</li>`).join("")}${d.cross_check ? `<li>${esc(clean(d.cross_check))}</li>` : ""}</ul><span class="small">下一步：${esc(d.next_step)}</span>` : `<span class="small">变化不大，不查</span>`}</td></tr>`;
     }).join("");
-    const ok = Object.fromEntries(m.rows.map(r => [r.product_id, r]));
     return `<p class="sumline">${g.diagnoses.filter(d => d.flagged).length} 个商品的成交额变化超过 ±${flag}%，要查原因。</p>
-      <p class="read">怎么看：中间竖线是“没变化”，往左是跌、往右是涨；灰色带是 ±${flag}% 的范围，红条超出了范围，要查。时间：${esc(g.weeks[1])}（最近 7 天）对比 ${esc(g.weeks[0])}（前 7 天）。事先埋的 ${m.planted} 个原因，判对 ${m.hits} 个。</p>
+      <p class="read">怎么看：中间竖线是“没变化”，往左是跌、往右是涨；灰色带是 ±${flag}% 的范围，红条超出了范围，要查。时间：${esc(g.weeks[1])}（最近 7 天）对比 ${esc(g.weeks[0])}（前 7 天）。</p>
       <div class="scroll"><table class="stack"><thead><tr><th>商品</th><th>变化</th><th class="r">成交额变化</th><th>主要原因</th></tr></thead><tbody>${bars}</tbody></table></div>`;
   },
   weekly() {
@@ -660,32 +707,168 @@ const VIEWS = {
       return `<tr><td><span class="chip ${a.priority === "高" ? "c-bad" : a.priority === "中" ? "c-mid" : "c-plain"}">${esc(a.priority)}</span></td><td><b>${esc(kl(a))}</b>：${esc(clean(a.target))}<div class="small">来自“${esc(a.module)}”这一步${a.suggested ? "" : "，程序没有把握，只是列出来请你判断"}</div>${msg}${res}</td><td>${params}</td><td>${radio}</td></tr>`;
     }).join("");
     return `<p class="sumline">一共 ${acts.length} 件事等你决定，最急的排在最前面。</p>
-      <p class="read">不知道从哪下手？点下面一个例子，网页会替你填好一个“越界”的决定并提交，看程序怎么拦：</p>
+      <div class="diff"><b>建议这样做：</b>先点“全部按程序建议同意”，再挑几件改一改或者否决。拍完板进入“模拟一周”，看结果。下一步模拟时，只有“同意”并且通过检查的事才会生效。
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn-main" data-approve-all="1">全部按程序建议同意</button><button type="button" data-demo="clear">清空我的选择</button></div></div>
+      <p class="read">想看程序怎么拦下越界的决定？点下面一个例子，网页会替你填好并提交：</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
         <button type="button" data-demo="price">把防晒棒（P10）的价格改成 199 泰铢</button>
         <button type="button" data-demo="budget">把小风扇广告（CA01）的预算一次加 50%</button>
         <button type="button" data-demo="notice">在给泉州运动服饰的整改提醒里改错一个数字</button>
-        <button type="button" data-demo="clear">清空我的选择</button>
       </div>
       <button type="button" class="btn-main" data-submit="1">提交我的决定</button>
       ${S.decisions ? decisionsHTML() : ""}
       <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>急不急</th><th>要做的事</th><th>可以改的数字</th><th>你的决定</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   },
-  scores() {
-    const c = S.cur, ds = S.recorded, cells = boardCells(c);
-    const pick = id => cells.find(x => x[0] === id);
-    const rec = {creators: "推荐 10 位，10 位选对了；该请的 14 位全都没被放弃（多交给运营看了 2 位不该请的）", service: "40 条差评全部分对", leads: "和不用大模型时一样（分组是程序算的）", ads: "和不用大模型时一样", gmv: "和不用大模型时一样", pricing: "和不用大模型时一样（定价不用大模型）"};
-    const rows = ["leads", "creators", "pricing", "ads", "service", "gmv"].map(id => { const x = pick(id); return `<tr><td>${esc(x[1])}</td><td><b>${esc(x[2])}</b><div class="small">${esc(x[3])}</div></td><td>${esc(rec[id])}</td></tr>`; }).join("");
-    const t = ds ? ds.texts.drafts.map(d => `<tr><td>${esc(d.what)}</td><td class="r num">${d.total}</td><td class="r num">${d.first_pass}</td><td class="r num">${d.revised}</td><td class="r num">${d.template_fallback}</td></tr>`).join("") : "";
-    const u = ds ? ds.usage : null;
-    return `<div class="scroll"><table class="stack"><thead><tr><th>步骤</th><th>你刚才这次（${esc(MODE_NAME[c.backend === "deepseek" ? "deepseek" : "stub"])}）</th><th>12 月 6 日接 DeepSeek 跑的那次（标准没改）</th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${ds ? `<h3>12 月 6 日那次，DeepSeek 写的文字</h3><p class="read">每篇文字写完都要过检查（比如不许乱承诺、不许带链接、数字要和数据一致）。没过的让模型改一次，还不过就退回固定模板。</p>
-      <div class="scroll"><table class="stack"><thead><tr><th>写的是什么</th><th class="r">篇数</th><th class="r">第一稿就通过</th><th class="r">改了一次</th><th class="r">退回模板</th></tr></thead><tbody>${t}</tbody></table></div>
-      <p class="small">那次一共问了 DeepSeek ${fmt(u.calls)} 次，失败 ${fmt(u.failures)} 次，等了 ${fmt(u.seconds, 0)} 秒，花费约 0.1 元人民币。</p>` : ""}
-      <h3>这些分数怎么看</h3><ul><li>标准答案和藏的问题都出自写程序的同一个人，程序能抓到是意料之中，所以分数偏高。</li><li>它能说明“程序按设计在工作”，不能说明放到真实店铺里也这么准。</li><li>真正上线以后，要拿实际结果回头校准标准：博主实际卖了多少货、调价以后利润怎样、整改以后差评少了没有。</li></ul>`;
+  week1() {
+    const r = S.week1 && S.week1.week, approvedN = Object.values(S.queue).filter(q => q.answer === "Y").length;
+    const head = `<div class="diff"><b>你在拍板清单里同意了 ${approvedN} 件事。</b>${approvedN ? "其中通过检查的才会生效（被拦下的不算）。" : "一件都没同意的话，这一周就等于“什么都不做”。可以先回“你来拍板”点“全部按程序建议同意”。"}
+      <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" class="btn-main" data-sim1="1" ${S.busy ? "disabled" : ""}>${r ? "换一组随机数，再模拟一次" : "开始模拟这一周"}</button>
+      <span class="small">${S.mode === "deepseek" ? "意外事件由 DeepSeek 来编（问 1 次）。" : "意外事件从事件库里随机抽。"}${r ? `现在用的随机种子：${r.seed}` : ""}</span></div></div>`;
+    if (!r) return head;
+    const sign = v => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v));
+    const ev = r.events.map(e => `<div class="card"><h4>${esc(e.title)}</h4><p class="small" style="margin:0">${esc(e.why)}</p><ul>${e.effects.map(f => `<li>${esc(targetName(f.target))}：需求 ${f.demand_pct > 0 ? "+" : ""}${f.demand_pct}%</li>`).join("")}</ul></div>`).join("");
+    const contrib = r.contributions.map(c => `<tr><td>${esc(c.module)}</td><td class="r num">${c.approved}</td><td class="r num ${c.gmv < 0 ? "c-bad" : ""}">${sign(c.gmv)}</td><td class="r num ${c.profit < 0 ? "c-bad" : ""}">${sign(c.profit)}</td><td class="small">${esc(contribNote(c, r))}</td></tr>`).join("");
+    const cr = r.creators.map(c => `<tr><td><b>@${esc(c.handle.replace(/^mock_/, ""))}</b><div class="small">${c.creator_id} · 打分 ${c.score ? fmt(Object.values(c.score).reduce((a, b) => a + b, 0), 1) : "—"}</div></td>
+      <td>${c.posted ? (c.boosted ? `<b class="c-good">发了，视频爆了</b>` : "发了") : `<span class="c-bad">收了样品没发</span>`}</td>
+      <td class="r num">${fmt(c.views)}</td><td class="r num">${fmt(c.units)}</td><td class="r num">${fmt(c.gmv)}</td><td class="r num">${fmt(c.fee + 95)}</td><td class="r num ${c.profit < 0 ? "c-bad" : ""}">${sign(c.profit)}</td><td class="r num">${c.per_1000 == null ? "—" : fmt(c.per_1000, 2)}</td></tr>`).join("");
+    const pr = r.products.map(x => `<tr><td><b>${esc(clean(x.label))}</b><div class="small">${esc(x.notes.join("；"))}</div></td><td class="r num">${x.price !== x.price0 ? `${fmt(x.price0)} → <b>${fmt(x.price)}</b>` : fmt(x.price)}</td><td class="r num">${fmt(x.units)}</td><td class="r num">${fmt(x.gmv)}</td><td class="r num ${x.profit < 0 ? "c-bad" : ""}">${sign(x.profit)}</td></tr>`).join("");
+    const leads = r.leads.filter(l => l.contacted).map(l => `<tr><td><b>${esc(clean(l.name))}</b></td><td>${l.contacted === "invite" ? "发了私信" : "请他补资料"}</td><td>${l.joined ? `<b class="c-good">答应入驻</b>` : "没答应"}</td><td class="r num">${l.joined ? fmt(l.weekly_gmv) : "—"}</td><td class="r num ${l.weekly_profit < 0 ? "c-bad" : ""}">${l.joined ? sign(l.weekly_profit) : "—"}</td></tr>`).join("");
+    const mer = r.merchants.map(m => `<li>${esc(clean(m.name))}：${m.notified ? (m.fixed ? "收到提醒，改好了" : "收到提醒，但没改好") : "没发提醒"}${m.fixed ? "" : "，这周它的商品少卖了约 6%"}</li>`).join("");
+    const truth = S.week1.truth_creators, invited = new Set(r.creators.map(c => c.creator_id));
+    const all = S.cur.creators.results.filter(x => x.score).map(x => ({id: x.creator_id, h: x.handle, t: Object.values(x.score).reduce((a, b) => a + b, 0), b: x.bucket, real: truth[x.creator_id]})).sort((a, b) => b.real - a.real);
+    const reveal = all.map(x => `<tr><td>@${esc(x.h.replace(/^mock_/, ""))}</td><td class="r num">${fmt(x.t, 1)}</td><td>${chip(KOL_BUCKET[x.b])}${invited.has(x.id) ? "" : `<div class="small">没请，看不到他的结果</div>`}</td><td class="r num"><b>${fmt(x.real, 2)}</b></td></tr>`).join("");
+    return head + `
+      <h3>这一周发生的意外事件</h3><p class="read">${r.events_source === "deepseek" ? "由 DeepSeek 按这一周的情况编的，程序检查过写法和幅度。" : "从事件库里随机抽的。"}</p><div class="cards">${ev}</div>
+      <h3>结果：${esc(r.dates)} 这一周</h3>
+      <p class="read"><b>成交额</b>（也叫 GMV）是卖出去的总金额；<b>利润</b>是扣掉商品成本、运费、平台费用和税、广告费、大促补贴、博主的坑位费和样品以后剩下的钱。只看成交额会鼓励亏本冲量，所以两个都要看。</p>
+      <div class="scroll"><table><thead><tr><th></th><th class="r">按你的决定</th><th class="r">什么都不做</th><th class="r">差多少</th></tr></thead><tbody>
+        <tr><td>成交额（泰铢）</td><td class="r num"><b>${fmt(r.gmv)}</b></td><td class="r num">${fmt(r.baseline.gmv)}</td><td class="r num">${sign(r.gmv - r.baseline.gmv)}</td></tr>
+        <tr><td>利润（泰铢）</td><td class="r num"><b>${fmt(r.profit)}</b></td><td class="r num">${fmt(r.baseline.profit)}</td><td class="r num ${r.profit < r.baseline.profit ? "c-bad" : ""}">${sign(r.profit - r.baseline.profit)}</td></tr>
+      </tbody></table></div>
+      <p class="small">这一周花出去的：广告费 ${fmt(r.spend.ads)}，大促补贴 ${fmt(r.spend.subsidy)}，博主坑位费和样品 ${fmt(r.spend.creators)} 泰铢（都已经算进利润）。</p>
+      <h3>每一步各贡献了多少</h3><p class="read">算法：把这一步批准的事全部去掉、其他不变，再模拟一次，两次的差就是这一步的贡献。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>步骤</th><th class="r">你批准了几件</th><th class="r">成交额</th><th class="r">利润</th><th>说明</th></tr></thead><tbody>${contrib}</tbody></table></div>
+      <h3>请的博主：每个人的结果</h3><p class="read">“每千次播放卖几件”去掉了播放量多少的影响，只看他的粉丝买不买账，下一步复盘就用它。成本 = 坑位费 + 95 泰铢样品（成本加运费），没发视频的只亏样品。</p>
+      ${cr ? `<div class="scroll"><table class="stack"><thead><tr><th>博主</th><th>发视频了吗</th><th class="r">播放</th><th class="r">卖出件数</th><th class="r">成交额</th><th class="r">成本</th><th class="r">利润</th><th class="r">每千次播放卖几件</th></tr></thead><tbody>${cr}</tbody></table></div>` : "<p>你没有同意邀请任何博主。</p>"}
+      <h3>12 个商品</h3><div class="scroll"><table class="stack"><thead><tr><th>商品</th><th class="r">价格</th><th class="r">卖出件数</th><th class="r">成交额</th><th class="r">利润</th></tr></thead><tbody>${pr}</tbody></table></div>
+      <h3>工厂：下周起入驻</h3>${leads ? `<p class="read">联系了的工厂里，答应的从下周起开始卖货（第二周会算进去）。这里揭晓它们入驻后每周大概能卖多少、赚多少。</p><div class="scroll"><table class="stack"><thead><tr><th>工厂</th><th>你做了什么</th><th>结果</th><th class="r">每周成交额</th><th class="r">每周利润</th></tr></thead><tbody>${leads}</tbody></table></div>` : "<p>你没有同意联系任何工厂。</p>"}
+      ${mer ? `<h3>要整改的商家</h3><ul>${mer}</ul>` : ""}
+      <h3>揭晓：30 位博主真实的带货能力</h3>
+      <p class="read">这是程序看不到的“真实底子”：每 1000 次播放能卖几件。按它从高到低排。可以看到打分高的不一定真能卖；而且没请的人，现实里永远看不到他的结果，复盘时只能拿请了的那几个人分析。</p>
+      <details><summary>展开 30 位博主</summary><div class="scroll"><table class="stack"><thead><tr><th>博主</th><th class="r">程序打分</th><th>程序的分组</th><th class="r">真实：每千次播放卖几件</th></tr></thead><tbody>${reveal}</tbody></table></div></details>`;
+  },
+  review() {
+    const a = S.week1.advice, c = a.creators, pr = a.pricing, pm = a.promo;
+    const bar = v => v == null ? "—" : `<span style="display:inline-block;width:60px;height:10px;background:var(--panel);position:relative;vertical-align:middle;margin-right:6px"><i style="position:absolute;top:0;bottom:0;left:${v < 0 ? 50 + v * 50 : 50}%;width:${Math.abs(v) * 50}%;background:${v < 0 ? "var(--red)" : "var(--slate)"}"></i><i style="position:absolute;top:-2px;bottom:-2px;left:50%;width:1px;background:var(--ink)"></i></span>${fmt(v, 2)}`;
+    const say = q => q.rho == null ? "这批人这一项分数都一样，看不出关系" : q.rho > 0.3 ? "这一项分高的人，粉丝更买账：多给分" : q.rho < -0.3 ? "这一项分高的人反而卖得差：少给分" : "看不出明显关系：基本不动";
+    const crows = c.ok ? c.parts.map(q => `<tr><td><b>${esc(q.name)}</b></td><td class="num">${bar(q.rho)}</td><td class="r num">${q.old}</td><td class="r num"><b>${q.new}</b></td><td class="small">${esc(say(q))}${q.key === "content" && q.spread < 6 ? "。被请的人这一项都很高，差别太小，看不出它有没有用：这就是“只能看到被选中的人”的问题" : ""}</td></tr>`).join("") : "";
+    const prows = pr.items.map(x => `<tr><td><b>${esc(clean(x.label))}</b></td><td class="r num">${fmt(x.price0)} → ${fmt(x.price)}</td><td class="r num">${fmt(x.expected_units_at_old_price)}</td><td class="r num">${fmt(x.actual_units)}</td><td class="r num"><b>${fmt(x.elasticity, 1)}</b></td></tr>`).join("");
+    const mrows = pm.items.map(x => `<tr><td><b>${esc(clean(x.label))}</b><div class="small">${esc(x.category)} · 补贴 ${x.subsidy_pct}%</div></td><td class="r num">${fmt(x.predicted_units)}</td><td class="r num">${fmt(x.actual_units)}</td><td class="r num">${fmt(x.assumed_sensitivity, 1)}</td><td class="r num">${fmt(x.measured, 1)}</td></tr>`).join("");
+    const changed = Object.entries(pm.changed || {}).map(([k, v]) => `${k} ${fmt(S.defaults.promo.price_sensitivity[k] ?? 4, 1)} → ${fmt(v, 1)}`).join("，");
+    const box = (key, label, ok) => `<label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:500"><input type="checkbox" data-use="${key}" ${S.use[key] && ok ? "checked" : ""} ${ok ? "" : "disabled"} style="width:20px;height:20px"> ${label}</label>`;
+    return `<div class="diff"><b>注意：</b>这些建议只来自一周、十来个样本，一次运气就可能误导。所以每次只小步调整，改完要在下一周验证，不行就退回。</div>
+      <h3>1. 找博主：哪项分数真的能预测带货</h3>
+      ${c.ok ? `<p class="read">看发了视频的 ${c.n} 位博主。中间那一栏是“排名相关”：−1 到 1，越接近 1 表示这一项分数越高的人，每千次播放卖得越多；接近 0 表示没关系；负数表示反着来。改法：关系越强的项多给分，每项最少减到一半、最多加到 1.6 倍。合计要保持 100 分，所以没动的项也会跟着按比例差一两分。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>分数项</th><th>和带货的关系</th><th class="r">现在最多</th><th class="r">建议最多</th><th>说明</th></tr></thead><tbody>${crows}</tbody></table></div>
+      ${box("weights", "下周按建议的分数分配给博主打分", true)}
+      ${box("explore", `再留 ${c.explore_slots} 个“探索名额”：给分数没到推荐线、但也不低的人寄样试试`, true)}
+      <p class="small" style="margin-top:-4px">探索名额的好处：知道低一点分的人里有没有好的，下次复盘的数据更全；代价：短期多半少赚一点。默认不选，可以选上看看差别。</p>` : `<p>${esc(c.reason)}</p>`}
+      <h3>2. 定价：测出每个商品对价格有多敏感</h3>
+      ${pr.ok ? `<p class="read">“按原价本该卖”已经算上了本周意外事件的影响。最后一栏是“价格涨 1%，销量变化百分之几”：−2 表示涨 1% 销量少 2%，买家很在意价格；−0.7 表示不太在意。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>商品</th><th class="r">这周调价</th><th class="r">按原价本该卖</th><th class="r">实际卖了</th><th class="r">测出的敏感度</th></tr></thead><tbody>${prows}</tbody></table></div>
+      <p class="read">下周的改法：这几个商品不再“向同类商品的中间价靠”，而是在能调的范围里，按测出来的敏感度挑利润最高的价格。没调过价的商品测不出来，还按原来的办法。</p>
+      ${box("pricing", "下周这几个商品按测出的敏感度定价", true)}` : `<p>这周没有调过价的商品（或者你没同意调价），测不出来。</p>`}
+      <h3>3. 大促：校准“折扣能多卖多少”的假设</h3>
+      ${pm.ok ? `<p class="read">大促模块事先按品类假设了“降价 1%，销量多百分之几”（叫折扣反应）。拿实际卖的件数反推，看假设偏高还是偏低。不一次改到底，新旧各取一半。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>商品</th><th class="r">预估卖</th><th class="r">实际卖</th><th class="r">原来假设的折扣反应</th><th class="r">测出的折扣反应</th></tr></thead><tbody>${mrows}</tbody></table></div>
+      <p class="read">建议改成：${esc(changed) || "没有变化"}。</p>
+      ${box("promo", "下周按校准后的折扣反应分配补贴", true)}` : `<p>这周没有商品参加大促（或者你没同意报名），测不出来。</p>`}
+      <div style="margin-top:20px"><button type="button" class="btn-main" data-week2="1" ${S.busy ? "disabled" : ""}>用选中的改法跑第二周，和老规则比一比 →</button>
+      <p class="small">${S.mode === "deepseek" ? "会重新跑一遍 8 步（问过的问题不再问，新请的博主要写新草稿），再让 DeepSeek 编第二周的意外事件。" : "几秒钟就好。"}</p></div>`;
+  },
+  week2() {
+    const w = S.week2;
+    if (!w) return `<p>先在“复盘和优化”里选好改法，点“用选中的改法跑第二周”。</p><button type="button" class="btn-main" data-week2="1" ${S.busy ? "disabled" : ""}>跑第二周</button>`;
+    const o = w.old, n = w.new, sign = v => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v));
+    const row = (label, a, b) => `<tr><td>${label}</td><td class="r num">${fmt(a)}</td><td class="r num"><b>${fmt(b)}</b></td><td class="r num ${b < a ? "c-bad" : "c-good"}">${sign(b - a)}</td></tr>`;
+    const ev = w.events.map(e => `<div class="card"><h4>${esc(e.title)}</h4><p class="small" style="margin:0">${esc(e.why)}</p><ul>${e.effects.map(f => `<li>${esc(targetName(f.target))}：需求 ${f.demand_pct > 0 ? "+" : ""}${f.demand_pct}%</li>`).join("")}</ul></div>`).join("");
+    const cm = Object.fromEntries(o.contributions.map(c => [c.module, c]));
+    const contrib = n.contributions.map(c => `<tr><td>${esc(c.module)}</td><td class="r num">${sign(cm[c.module].profit)}</td><td class="r num"><b>${sign(c.profit)}</b></td><td class="r num">${sign(cm[c.module].gmv)}</td><td class="r num">${sign(c.gmv)}</td></tr>`).join("");
+    const truth = S.week1.truth_creators, handle = id => "@" + (S.cur.creators.results.find(x => x.creator_id === id)?.handle || id).replace(/^mock_/, "");
+    const out = o.invited.filter(x => !n.invited.includes(x)), inn = n.invited.filter(x => !o.invited.includes(x));
+    const swap = out.length || inn.length ? `<p>新规则不再请：${out.map(x => `${esc(handle(x))}（真实每千次播放 ${fmt(truth[x], 2)} 件）`).join("、") || "无"}；新请了：${inn.map(x => `${esc(handle(x))}（${fmt(truth[x], 2)} 件）`).join("、") || "无"}。</p>` : `<p>两边请的博主一样。</p>`;
+    const po = Object.fromEntries(o.pricing.map(x => [x.product_id, x]));
+    const pdiff = n.pricing.filter(x => x.suggested !== po[x.product_id].suggested || x.needs_action !== po[x.product_id].needs_action)
+      .map(x => `<li>${esc(clean(x.label))}：老规则 ${po[x.product_id].needs_action ? po[x.product_id].suggested : "不调"}，新规则 ${x.needs_action ? x.suggested : "不调"}</li>`).join("");
+    const rb = w.robust, verdict = rb.profit_wins >= 15 ? "新规则比较稳定地更赚钱，可以保留。" : rb.profit_wins <= 5 ? "新规则反而更差，这次的改法不靠谱，应该退回老规则。" : "说不准，输赢差不多，需要更多周的数据再决定。";
+    return `<h3>第二周（${esc(n.dates)}）的意外事件</h3><p class="read">${w.events_source === "deepseek" ? "由 DeepSeek 编的。" : "从事件库随机抽的。"}两边用的是同一组事件和随机波动。${w.onboarded.length ? `第一周答应入驻的 ${w.onboarded.length} 家工厂，这周开始卖货，两边都算上。` : ""}</p><div class="cards">${ev}</div>
+      <h3>老规则 vs 新规则</h3>
+      <div class="scroll"><table><thead><tr><th></th><th class="r">老规则</th><th class="r">新规则</th><th class="r">新 − 老</th></tr></thead><tbody>
+        ${row("利润（泰铢）", o.profit, n.profit)}${row("成交额（泰铢）", o.gmv, n.gmv)}${row("博主带来的成交额", o.creator_gmv, n.creator_gmv)}
+      </tbody></table></div>
+      ${n.gmv < o.gmv && n.profit > o.profit ? `<p class="read">成交额少了、利润多了：新的定价按利润挑价格，有的商品涨了价、卖得少一点，但每件赚得多。只看成交额会以为变差了，所以要两个一起看。</p>` : ""}
+      <h3>换 20 个随机的一周再比</h3>
+      <p class="sumline">新规则利润更高的有 <b>${rb.profit_wins}</b> / ${rb.weeks} 周，平均每周利润 ${sign(rb.profit_mean)} 泰铢，成交额 ${sign(rb.gmv_mean)} 泰铢。</p>
+      <p>${esc(verdict)}</p>
+      <h3>每一步的贡献（利润 / 成交额）</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>步骤</th><th class="r">利润·老</th><th class="r">利润·新</th><th class="r">成交额·老</th><th class="r">成交额·新</th></tr></thead><tbody>${contrib}</tbody></table></div>
+      <h3>具体改变了什么</h3>${swap}${pdiff ? `<ul>${pdiff}</ul>` : ""}
+      <div class="diff"><b>接下来</b>：真实工作里会一周一周重复这个过程：做决定 → 看结果 → 回头改规则 → 下周验证。样本越攒越多，规则越来越准；每次只小步改，改坏了能及时退回。</div>`;
   },
 };
 
+const MODULE_TEXT = {"招商": "工厂要下周才开始卖，这一周没有影响", "达人": "博主视频带来的成交，扣掉坑位费、佣金和样品", "定价": "调价后销量和每件利润的变化", "营销补贴": "大促多卖的，减去补贴花的钱", "广告": "加预算、暂停、换素材带来的变化（广告费算在利润里）", "商家服务": "发了整改提醒、商家改好了，商品就不再少卖"};
+function contribNote(c, r) { return c.approved ? MODULE_TEXT[c.module] || "" : "这一步你一件都没同意"; }
+function targetName(t) {
+  if (t === "all") return "全店";
+  if (t === "ads:all") return "所有广告";
+  if (t === "creator:any") return "一位发了视频的博主（随机）";
+  const [k, v] = t.split(":");
+  if (k === "category") return v + "类商品";
+  if (k === "product") { const p = (S.raw.products || []).find(x => x.product_id === v); return p ? `${v} ${clean(p.name)}` : v; }
+  if (k === "creator") { const c = (S.raw.creators || []).find(x => x.id === v); return c ? "博主 @" + c.handle.replace(/^mock_/, "") : v; }
+  return t;
+}
+async function sim1() {
+  if (S.busy) return;
+  if (S.week1) S.seed += 1;
+  S.busy = true; render(); setStatus(50, S.mode === "deepseek" ? "正在模拟这一周，请 DeepSeek 编意外事件…" : "正在模拟这一周…");
+  try {
+    S.week1 = await ask({type: "week1", rows: queueRows(), seed: S.seed, mode: S.mode, key: S.mode === "deepseek" ? S.key : ""});
+    S.week2 = null; S.reached = Math.min(S.reached, idx("week1"));
+    setStatus(100, `模拟完了：成交额 ${fmt(S.week1.week.gmv)}，利润 ${fmt(S.week1.week.profit)} 泰铢。`);
+  } catch (e) { setStatus(100, "模拟出错：" + e.message); }
+  finally { S.busy = false; renderBoard(); renderNav(); render(); }
+}
+function patchedSettings() {
+  const p = S.week1.advice.patch, st = JSON.parse(JSON.stringify(S.settings));
+  if (p.creators) {
+    st.creators = {...(st.creators || {})};
+    if (S.use.weights) st.creators.MAX = p.creators.MAX;
+    st.creators.EXPLORE_SLOTS = S.use.explore ? p.creators.EXPLORE_SLOTS : 0;
+  }
+  if (p.pricing && S.use.pricing) st.pricing = {...(st.pricing || {}), ...p.pricing};
+  if (p.promo && S.use.promo) st.promo = {...(st.promo || {}), ...p.promo};
+  return st;
+}
+async function runWeek2() {
+  if (S.busy || !S.week1) return;
+  S.busy = true; setStatus(30, S.mode === "deepseek" ? "正在用新老两套规则各跑一遍，并请 DeepSeek 编第二周的事件…" : "正在用新老两套规则各跑一遍…");
+  try {
+    S.week2 = await ask({type: "week2", settings: patchedSettings(), seed: S.seed + 100, mode: S.mode, key: S.mode === "deepseek" ? S.key : ""});
+    S.reached = idx("week2"); S.step = "week2";
+    setStatus(100, `第二周跑完了：新规则利润 ${fmt(S.week2.new.profit)}，老规则 ${fmt(S.week2.old.profit)} 泰铢。`);
+  } catch (e) { setStatus(100, "运行出错：" + e.message); }
+  finally { S.busy = false; renderBoard(); renderNav(); render(); window.scrollTo({top: $("#stepsnav").offsetTop, behavior: "smooth"}); }
+}
+function queueRows() {
+  const ids = new Set(S.cur.actions.map(a => a.action_id));
+  return Object.entries(S.queue).filter(([id, q]) => ids.has(id) && q.answer).map(([id, q]) => {
+    const a = S.cur.actions.find(x => x.action_id === id);
+    const changed = q.params ? Object.fromEntries(Object.entries(q.params).filter(([k, v]) => v !== null && v !== a.params[k])) : {};
+    return {"动作ID": id, "运营确认(Y/N)": q.answer, "修改后参数": Object.keys(changed).length ? JSON.stringify(changed) : "", "修改后文案": q.message && q.message !== a.message ? q.message : ""};
+  });
+}
 function decisionsHTML() {
   const ds = S.decisions, byId = Object.fromEntries(S.cur.actions.map(a => [a.action_id, a]));
   if (!ds.length) return `<div class="diff" role="status">你还没有对任何一件做决定。在下面的清单里选“同意”或“否决”，再点“提交我的决定”。</div>`;
@@ -705,6 +888,7 @@ document.addEventListener("input", e => {
     (S.settings[g] ||= {})[k] = v;
     $("#v-" + k).textContent = showVal(v, Number(t.step), t.dataset.unit);
     const why = `把“${t.dataset.label}”改成了 ${$("#v-" + k).textContent}`;
+    if (S.week1) { S.week1 = S.week2 = null; S.reached = Math.min(S.reached, idx("week1")); }
     if (S.mode === "deepseek") { S.dirty = true; S.lastChange = why + "（还没重跑）"; renderCur(); return; }
     clearTimeout(timer);
     timer = setTimeout(async () => { await runNow(why); const el = $("#k-" + k); if (el) el.focus({preventScroll: true}); }, 250);
@@ -714,7 +898,8 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target;
-  if (t.matches("input[type=radio][name^=q-]")) (S.queue[t.name.slice(2)] ||= {}).answer = t.value;
+  if (t.matches("input[type=radio][name^=q-]")) { (S.queue[t.name.slice(2)] ||= {}).answer = t.value; renderBoard(); }
+  if (t.matches("input[data-use]")) S.use[t.dataset.use] = t.checked;
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "key") startRun("deepseek"); });
 document.addEventListener("click", e => {
@@ -733,6 +918,9 @@ document.addEventListener("click", e => {
     if (S.mode === "deepseek") { S.dirty = true; S.lastChange = why + "（还没重跑）"; render(); renderCur(); } else runNow(why);
     return;
   }
+  if (t.dataset.approveAll) { S.cur.actions.forEach(a => { if (a.suggested) (S.queue[a.action_id] ||= {}).answer = "Y"; }); S.decisions = null; renderBoard(); render(); return; }
+  if (t.dataset.sim1) { sim1(); return; }
+  if (t.dataset.week2) { runWeek2(); return; }
   if (t.dataset.demo) {
     const d = t.dataset.demo;
     if (d === "clear") { S.queue = {}; S.decisions = null; render(); return; }
@@ -744,12 +932,7 @@ document.addEventListener("click", e => {
   if (t.dataset.submit) submit();
 });
 async function submit() {
-  const ids = new Set(S.cur.actions.map(a => a.action_id));
-  const rows = Object.entries(S.queue).filter(([id, q]) => ids.has(id) && q.answer).map(([id, q]) => {
-    const a = S.cur.actions.find(x => x.action_id === id);
-    const changed = q.params ? Object.fromEntries(Object.entries(q.params).filter(([k, v]) => v !== null && v !== a.params[k])) : {};
-    return {"动作ID": id, "运营确认(Y/N)": q.answer, "修改后参数": Object.keys(changed).length ? JSON.stringify(changed) : "", "修改后文案": q.message && q.message !== a.message ? q.message : ""};
-  });
+  const rows = queueRows();
   S.decisions = rows.length ? await ask({type: "confirm", rows}) : [];
   render(); const v = $("#verdicts") || $(".main .diff"); if (v) v.scrollIntoView({behavior: "smooth", block: "center"});
 }
