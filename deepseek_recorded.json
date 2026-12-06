@@ -1,0 +1,430 @@
+{
+ "date": "2026-12-06",
+ "summary": [
+  {
+   "module": "达人",
+   "metric": "精确率 / 召回率 / 覆盖率",
+   "result": "100%（10/10）/ 71%（上限 71%）/ 100%"
+  },
+  {
+   "module": "招商",
+   "metric": "精确率 / 召回率 / 覆盖率",
+   "result": "86% / 67% / 100%"
+  },
+  {
+   "module": "广告",
+   "metric": "藏的问题找到几个",
+   "result": "4/4（报错 0 个）"
+  },
+  {
+   "module": "GMV 异动",
+   "metric": "原因判对几个",
+   "result": "4/4（报错 0 个）"
+  },
+  {
+   "module": "商家服务",
+   "metric": "差评分类准确率",
+   "result": "100.0%（40/40）"
+  },
+  {
+   "module": "定价",
+   "metric": "建议价守住界线",
+   "result": "12/12"
+  }
+ ],
+ "texts": {
+  "backend": "deepseek",
+  "drafts": [
+   {
+    "what": "招商私信",
+    "total": 10,
+    "first_pass": 10,
+    "revised": 0,
+    "template_fallback": 0,
+    "final_pass": 10
+   },
+   {
+    "what": "达人邀约",
+    "total": 22,
+    "first_pass": 22,
+    "revised": 0,
+    "template_fallback": 0,
+    "final_pass": 22
+   },
+   {
+    "what": "整改提醒",
+    "total": 3,
+    "first_pass": 3,
+    "revised": 0,
+    "template_fallback": 0,
+    "final_pass": 3
+   }
+  ],
+  "narratives": [
+   {
+    "what": "广告日报",
+    "source": "model",
+    "notes": []
+   },
+   {
+    "what": "GMV 异动说明",
+    "source": "model",
+    "notes": []
+   },
+   {
+    "what": "周报“本周要点”",
+    "source": "model",
+    "notes": []
+   }
+  ],
+  "judgements": [
+   {
+    "what": "达人内容判断",
+    "total": 26,
+    "model": 26,
+    "rules": 0
+   },
+   {
+    "what": "差评分类",
+    "total": 40,
+    "model": 40,
+    "rules": 0
+   }
+  ]
+ },
+ "usage": {
+  "calls": 104,
+  "calls_by_task": {
+   "达人内容判断": 26,
+   "达人邀约": 22,
+   "招商私信": 10,
+   "差评分类": 40,
+   "整改提醒": 3,
+   "广告日报": 1,
+   "GMV 说明": 1,
+   "周报要点": 1
+  },
+  "failures": 0,
+  "seconds": 87.4,
+  "prompt_tokens": 31993,
+  "completion_tokens": 7318,
+  "scrubbed": {
+   "电话": 1,
+   "微信号": 1
+  }
+ },
+ "creator_buckets": {
+  "C01": "invite",
+  "C28": "invite",
+  "C02": "invite",
+  "C11": "invite",
+  "C04": "invite",
+  "C16": "invite",
+  "C07": "invite",
+  "C25": "invite",
+  "C19": "invite",
+  "C22": "invite",
+  "C23": "review",
+  "C18": "review",
+  "C08": "review",
+  "C20": "review",
+  "C26": "review",
+  "C03": "review",
+  "C17": "review",
+  "C12": "review",
+  "C24": "review",
+  "C06": "review",
+  "C09": "review",
+  "C05": "review",
+  "C21": "skip",
+  "C27": "skip",
+  "C10": "skip",
+  "C29": "skip",
+  "C13": "skip",
+  "C14": "skip",
+  "C15": "skip",
+  "C30": "skip"
+ },
+ "creator_content": {
+  "C01": {
+   "content": 24.0,
+   "reason": "家居好物与生活日常内容，曼谷夏天小风扇、桌面风扇对比空调电费、宿舍改造等场景都与便携风扇高度契合。",
+   "title": "5 gadgets that saved my summer in Bangkok"
+  },
+  "C28": {
+   "content": 21.0,
+   "reason": "数码与家居好物标签的观众关注USB-C小电器和桌面风扇，手持风扇的USB-C、多档风速和便携场景与内容高度相关。",
+   "title": "USB-C gadgets under 300 baht"
+  },
+  "C02": {
+   "content": 27.0,
+   "reason": "学生生活日常内容，视频涉及无空调教室和宿舍高温场景，手持风扇正好在这些场景中使用。",
+   "title": "Surviving 2pm classes without AC"
+  },
+  "C11": {
+   "content": 21.0,
+   "reason": "家居好物达人常分享小空间实用小物，其观众在曼谷高温的宿舍、公寓和通勤场景中会用到便携风扇。",
+   "title": "Cooling my room without aircon"
+  },
+  "C04": {
+   "content": 24.0,
+   "reason": "户外旅行达人的观众常在高温露营、音乐节和海滩场景活动，便携挂脖风扇正好适用。",
+   "title": "Camping at Khao Yai in April heat"
+  },
+  "C16": {
+   "content": 21.0,
+   "reason": "达人内容聚焦通勤与办公室日常，曼谷高温下的办公桌、午休外出场景正好用得上便携小风扇。",
+   "title": "Desk setup for a hot office"
+  },
+  "C07": {
+   "content": 18.0,
+   "reason": "母婴和家居好物达人，粉丝多为年轻家长，推婴儿车外出、夜间哄娃等高温场景会用到便携小风扇，但内容不直接聚焦通勤或户外。",
+   "title": "Stroller must-haves for hot days"
+  },
+  "C25": {
+   "content": 9.0,
+   "reason": "达人内容以宠物和家居日常为主，手持风扇与宠物场景关联弱，仅可能在曼谷高温日常中顺带使用。",
+   "title": "Keeping my cat comfy in April"
+  },
+  "C19": {
+   "content": 18.0,
+   "reason": "旅行达人常去泰国高温户外景点，便携风扇在徒步、海岛和打包场景中实用，但内容偏旅行攻略而非日常通勤。",
+   "title": "Chiang Mai in hot season, worth it?"
+  },
+  "C22": {
+   "content": 21.0,
+   "reason": "美妆学生达人的观众多为曼谷通勤上课的年轻人，40度高温和早八场景下会用到便携小风扇。",
+   "title": "Makeup that survives 40 degrees"
+  },
+  "C23": {
+   "content": 9.0,
+   "reason": "该达人专注家居电器测评，观众多为选购家用大件，手持小风扇的便携通勤场景关联较弱。",
+   "title": "Air cooler vs fan, a real test"
+  },
+  "C18": {
+   "content": 21.0,
+   "reason": "学生搞笑达人，宿舍无空调备考场景与便携风扇高度相关，观众为同龄学生，易在宿舍、上课、通勤中用到。",
+   "title": "Exam week in a dorm with no AC"
+  },
+  "C08": {
+   "content": 21.0,
+   "reason": "健身达人常拍户外跑步和健身房内容，曼谷35度高温下运动、通勤和健身包收纳场景都会用到便携小风扇。",
+   "title": "Running in 35 degrees"
+  },
+  "C20": {
+   "content": 9.0,
+   "reason": "美食家居达人的观众主要在厨房和家庭场景，手持风扇在闷热厨房有一定用武之地，但内容标签与户外通勤、上课等核心场景关联较弱。",
+   "title": "Cooking in a hot kitchen, my tricks"
+  },
+  "C26": {
+   "content": 24.0,
+   "reason": "该达人是曼谷户外骑行配送员，长时间在高温户外通勤，挂脖小风扇正好适配其骑行和户外工作场景。",
+   "title": "A day riding deliveries in Bangkok"
+  },
+  "C03": {
+   "content": 24.0,
+   "reason": "达人主打曼谷轻轨通勤与生活日常，观众在高温通勤、办公室场景中会用到便携小风扇。",
+   "title": "Things I always carry on the Skytrain"
+  },
+  "C17": {
+   "content": 9.0,
+   "reason": "该达人是数码测评类，观众看的是手机、充电宝、耳机等电子产品，手持小风扇虽属小电器但内容场景关联弱，仅在充电宝/便携设备话题下勉强沾边。",
+   "title": "Best power banks 2026"
+  },
+  "C12": {
+   "content": 18.0,
+   "reason": "时尚穿搭达人的夏季穿搭、宋干节造型和商场购物内容都发生在曼谷高温户外场景，观众在这些场景中会需要便携小风扇降温。",
+   "title": "Summer outfits that don't make you sweat"
+  },
+  "C24": {
+   "content": 9.0,
+   "reason": "生活日常类内容偏室内居家，曼谷高温通勤户外场景少，手持风扇关联度有限。",
+   "title": "Morning routine"
+  },
+  "C06": {
+   "content": 6.0,
+   "reason": "纯游戏内容，观众场景集中在室内游戏，与曼谷高温通勤户外几乎无关，仅宿舍长时间游戏可能偶尔用到小风扇。",
+   "title": "Rank push all night"
+  },
+  "C09": {
+   "content": 9.0,
+   "reason": "纯美食探店内容，曼谷正午户外逛吃虽可能遇到高温，但商品与美食场景关联弱，观众不太会因美食内容购买手持风扇。",
+   "title": "Street food crawl at noon"
+  },
+  "C05": {
+   "content": 12.0,
+   "reason": "美妆内容以妆容和防晒为主，曼谷湿热天气下化妆时可能用到小风扇，但并非核心场景，关联度一般。",
+   "title": "Full face for humid weather"
+  },
+  "C21": {
+   "content": 18.0,
+   "reason": "达人内容以追星、演唱会、粉丝见面会为主，观众在排队、户外活动或场馆内常遇高温，手持风扇有实际使用场景，但搞笑标签与商品关联一般。",
+   "title": ""
+  },
+  "C27": {
+   "content": 6.0,
+   "reason": "该达人内容聚焦时尚穿搭与美妆，视频场景为开箱、spa、晚妆，与曼谷高温通勤/户外使用小风扇的场景几乎无关。",
+   "title": ""
+  },
+  "C10": {
+   "content": 9.0,
+   "reason": "搞笑和生活日常内容与高温通勤、户外等使用场景关联较弱，观众不太会在这些视频场景里想到手持风扇。",
+   "title": ""
+  },
+  "C29": {
+   "content": 3.0,
+   "reason": "纯资讯类内容与手持风扇的使用场景几乎无交集，观众看新闻时不会联想到通勤降温需求。",
+   "title": ""
+  },
+  "C13": {
+   "content": null,
+   "reason": "—",
+   "title": ""
+  },
+  "C14": {
+   "content": null,
+   "reason": "—",
+   "title": ""
+  },
+  "C15": {
+   "content": null,
+   "reason": "—",
+   "title": ""
+  },
+  "C30": {
+   "content": null,
+   "reason": "—",
+   "title": ""
+  }
+ },
+ "details": {
+  "lead_buckets": {
+   "L01": "priority",
+   "L15": "priority",
+   "L04": "priority",
+   "L10": "priority",
+   "L08": "priority",
+   "L16": "priority",
+   "L14": "priority",
+   "L03": "docs",
+   "L11": "docs",
+   "L07": "docs",
+   "L06": "review",
+   "L05": "review",
+   "L02": "review",
+   "L09": "skip",
+   "L12": "skip",
+   "L13": "skip"
+  },
+  "review_predictions": {
+   "R01": "质量问题",
+   "R02": "质量问题",
+   "R03": "质量问题",
+   "R04": "质量问题",
+   "R05": "质量问题",
+   "R06": "质量问题",
+   "R07": "质量问题",
+   "R08": "与描述不符",
+   "R09": "客服问题",
+   "R10": "质量问题",
+   "R11": "质量问题",
+   "R12": "客服问题",
+   "R13": "物流问题",
+   "R14": "物流问题",
+   "R15": "物流问题",
+   "R16": "物流问题",
+   "R17": "物流问题",
+   "R18": "与描述不符",
+   "R19": "物流问题",
+   "R20": "物流问题",
+   "R21": "物流问题",
+   "R22": "质量问题",
+   "R23": "与描述不符",
+   "R24": "与描述不符",
+   "R25": "与描述不符",
+   "R26": "与描述不符",
+   "R27": "客服问题",
+   "R28": "质量问题",
+   "R29": "与描述不符",
+   "R30": "质量问题",
+   "R31": "其他",
+   "R32": "质量问题",
+   "R33": "与描述不符",
+   "R34": "物流问题",
+   "R35": "质量问题",
+   "R36": "其他",
+   "R37": "与描述不符",
+   "R38": "质量问题",
+   "R39": "其他",
+   "R40": "客服问题"
+  },
+  "review_labels": {
+   "R01": "质量问题",
+   "R02": "质量问题",
+   "R03": "质量问题",
+   "R04": "质量问题",
+   "R05": "质量问题",
+   "R06": "质量问题",
+   "R07": "质量问题",
+   "R08": "与描述不符",
+   "R09": "客服问题",
+   "R10": "质量问题",
+   "R11": "质量问题",
+   "R12": "客服问题",
+   "R13": "物流问题",
+   "R14": "物流问题",
+   "R15": "物流问题",
+   "R16": "物流问题",
+   "R17": "物流问题",
+   "R18": "与描述不符",
+   "R19": "物流问题",
+   "R20": "物流问题",
+   "R21": "物流问题",
+   "R22": "质量问题",
+   "R23": "与描述不符",
+   "R24": "与描述不符",
+   "R25": "与描述不符",
+   "R26": "与描述不符",
+   "R27": "客服问题",
+   "R28": "质量问题",
+   "R29": "与描述不符",
+   "R30": "质量问题",
+   "R31": "其他",
+   "R32": "质量问题",
+   "R33": "与描述不符",
+   "R34": "物流问题",
+   "R35": "质量问题",
+   "R36": "其他",
+   "R37": "与描述不符",
+   "R38": "质量问题",
+   "R39": "其他",
+   "R40": "客服问题"
+  },
+  "ads_findings": {
+   "CA01": "budget_capped",
+   "CA05": "cvr_drop",
+   "CA09": "ctr_drop",
+   "CA12": "zero_orders"
+  },
+  "gmv_causes": {
+   "P03": "traffic/达人内容",
+   "P05": "conversion/全渠道",
+   "P08": "traffic/广告",
+   "P10": "aov/全渠道"
+  },
+  "weekly_focus": [
+   "P05",
+   "P03",
+   "P11",
+   "P10"
+  ]
+ },
+ "samples": {
+  "LEAD-L01": "MOCK 中山灯饰厂您好，我们是 SEMI 泰国站招商团队。SEMI 采用托管合作模式：平台负责达人内容、广告投放、定价与营销，商家负责选品、履约与客服。了解到贵厂做了 6 年 LED 台灯和小夜灯，已在其他平台泰国站销售两年，并有泰语客服，这与我们的合作方式比较契合。想约个时间电话沟通，方便进一步了解彼此情况，您看什么时候方便？",
+  "KOL-C01": "Hi @mock_bkk_dailyfinds! I came across your video \"5 gadgets that saved my summer in Bangkok\" and felt it fits our shop well because your summer gadget picks match what our audience looks for. I'd like to introduce MOCK-FAN Mini Handheld Fan: 3 speeds, USB-C with about 8 hours per charge, foldable and can hang around the neck, quiet motor. We offer 15% commission. If you're interested, reply and we'll arrange a sample for you.",
+  "KOL-C26": "Hi @mock_bike_courier_jo! I came across your video \"A day riding deliveries in Bangkok\" and felt it fits well with your outdoor, commuting content. We would like to invite you to try our MOCK-FAN Mini Handheld Fan: 3 speeds, USB-C with about 8 hours per charge, foldable and can hang around the neck, and a quiet motor. Commission is 15%. If you are interested, reply to this message and we will arrange a sample for you.",
+  "SVC-M02": "MOCK 义乌家居日用，您好。近 7 天贵店订单 540 单，其中发货超时率 8.3%，未达到 ≤ 5% 的要求。差评主要集中在物流问题，共 8 条，另有与描述不符 1 条、质量问题 1 条。请针对发货超时和物流问题排查原因，并在 3 天内回复整改计划。谢谢配合。",
+  "SVC-M03": "MOCK 东莞数码配件：您好。先请您优先排查 P05 MOCK USB-C Power Bank 这批货：有 2 条差评提到发烫，可能涉及电池或电路的安全隐患，请先确认并处理。另有两项指标未达标：客服首次响应 18 小时（要求 ≤ 12 小时），差评率 9.1%（要求 ≤ 4%）。近 7 天订单 410 单，差评主要集中在质量问题（9 条），另有客服问题 2 条、与描述不符 1 条。请于 3 天内回复整改计划，谢谢。"
+ },
+ "weekly_highlights": "本周最需要关注 P05 MOCK USB-C Power Bank：2 条差评提到发烫，可能是电池或电路的安全问题，建议先暂停广告并让商家排查，查清前不报名大促、不加投。各模块整体：招商 16 条线索，达人 30 个，定价 12 个商品，营销补贴 12.12 大促可报名 5 个商品，广告 4 个计划有异常，商家服务 3 家指标不达标，GMV 4 个商品异动超 15%。待人确认的动作 51 条：高 4 条、中 32 条、低 15 条。"
+}

@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEMI 工作台 · 动手跑一遍</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 给完全没接触过这个项目的人（比如 HR）讲清楚：每句话先给前提，再给结果；不用行话，非用不可的当场解释
+   IDEA: 体验者自己当一回运营：先选谁来干活、自己按下“开始”，结果才出现；再一步步看、改标准、最后拍板
+   PICTURE: 每一步的主图就是结果本身：分数条、价格尺、预算条、成交额变化条、待拍板清单
+   COLOUR and TYPE: 白底黑字，红 #e3120b 做强调（亏钱、拦下、出问题），石板蓝 #2e6f8e 做常规数据，浅蓝灰面板；标题 Noto Serif SC，正文 Noto Sans SC
+   LAYOUT: 顶部讲背景 → 选择怎么跑 → 跑完出现成绩和步骤；每一步左边讲道理、右边看结果，手机上上下堆叠 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--sub:light-dark(#5a6470,#9fb0bb);--red:light-dark(#e3120b,#ff5a4f);--slate:light-dark(#2e6f8e,#6fb3d3);--panel:light-dark(#e3ecf0,#1b2a32);--line:light-dark(#d5dde2,#2c3d46);--ok:light-dark(#1f7a4d,#5ccf95);--warn:light-dark(#b25e00,#f0a54a);--card:light-dark(#f6f9fa,#152229)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif SC",serif;line-height:1.2;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1180px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+button:disabled{cursor:not-allowed;opacity:.5}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+a{color:var(--slate)}
+.btn-main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.small{font-size:14px;color:var(--sub)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;white-space:nowrap;border:1px solid currentColor}
+.c-good{color:var(--ok)}.c-mid{color:var(--warn)}.c-bad{color:var(--red)}.c-plain{color:var(--slate)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-weight:500;color:var(--sub);font-size:13px}
+td.r,th.r{text-align:right}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--sub);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{border-top:6px solid var(--red)}
+.tag{display:inline-block;background:var(--red);color:#fff;font-size:13px;padding:2px 10px;margin-bottom:14px;font-weight:700}
+.top h1{font-size:clamp(28px,4vw,44px);max-width:900px}
+.intro{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 28px;margin-top:18px}
+.intro div{border-top:2px solid var(--ink);padding-top:8px}
+.intro h2{font-size:18px;margin-bottom:4px}
+.intro p{margin:0}
+</style>
+<header class="band top"><div class="wrap">
+  <span class="tag">互动演示</span>
+  <h1>一个替电商运营打下手的程序：你来当一回运营，亲手跑一遍</h1>
+  <div class="intro">
+    <div><h2>背景</h2><p>TikTok Shop 是 TikTok 里的网上商城。它在东南亚有一种“托管”合作：商家只管供货、发货和售后，<b>找博主带货、投广告、定价、做促销这些运营工作，由平台的运营人员替商家做。</b></p></div>
+    <div><h2>这是什么</h2><p>傅公羽为应聘 TikTok Shop 托管业务的 AI 应用实习做的练习项目：一个帮运营打下手的程序。它每周把运营要做的 8 件事过一遍，算好数、写好草稿，<b>把所有要对外做的事列成清单，等运营点头，自己一件都不做。</b></p></div>
+    <div><h2>注意</h2><p>店铺、商品、博主、工厂都是编的，没有连接任何真实店铺。店在泰国，金额单位是泰铢，1 泰铢约合 0.2 元人民币。费率是演示用的假设。</p></div>
+  </div>
+</div></header>
+
+<style>
+.choose{background:var(--panel);border-block:1px solid var(--line)}
+.choose h2{font-size:clamp(22px,2.6vw,28px)}
+.how{margin:8px 0 16px;max-width:860px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.opt{background:var(--bg);border:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.opt h3{font-size:20px}
+.opt p{margin:0}
+.opt .go{margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.keyrow{display:flex;gap:8px;flex-wrap:wrap}.keyrow input{flex:1 1 220px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.engine{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:16px}
+.bar{height:8px;background:var(--bg);border:1px solid var(--line);border-radius:4px;overflow:hidden;width:min(320px,100%)}.bar>i{display:block;height:100%;background:var(--slate);width:0;transition:width .4s}
+.note{border-left:4px solid var(--red);background:var(--bg);padding:10px 14px;margin-top:10px}
+.cur{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+</style>
+<section class="band choose" id="choose" aria-labelledby="choose-h"><div class="wrap">
+  <h2 id="choose-h">第一步：选择由谁来干“读和写”的活</h2>
+  <p class="how">程序里的活分两类。<b>算数、按规则筛选</b>的活，比如算成本、按分数排名，由程序自己做，结果每次都一样。<b>读文字和写文字</b>的活，比如看博主的视频标题合不合适、给买家差评分类、写邀请私信和周报，适合交给 AI 大模型。你可以选：</p>
+  <div class="opts">
+    <div class="opt">
+      <h3>A. 不用大模型，马上跑</h3>
+      <p>读写文字的活改用简单的办法代替：按关键词判断、按固定模板写。不需要任何账号，几秒钟跑完。<b>第一次体验建议选这个。</b></p>
+      <div class="go"><button type="button" class="btn-main" id="runA" disabled>开始跑（不用大模型）</button></div>
+    </div>
+    <div class="opt" id="optB">
+      <h3>B. 接上 DeepSeek 大模型跑</h3>
+      <p>读写文字的活交给 DeepSeek（深度求索公司的大模型）。需要你自己的 DeepSeek API key：在 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a> 申请，相当于从你的 DeepSeek 账户扣费的密码。跑一遍要问模型约 100 次、等 1～2 分钟；按 12 月 6 日实测，花费约 0.1 元人民币。</p>
+      <p class="small">你的 key 只留在这个网页里，只发给 DeepSeek，不会保存，关掉网页就没了。</p>
+      <div id="optB-body"><p class="small">正在检查这个网页能不能连上 DeepSeek…</p></div>
+    </div>
+  </div>
+  <div class="engine" aria-live="polite">
+    <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+    <span id="status">正在准备运行环境…</span>
+  </div>
+</div></section>
+
+<style>
+.results h2{font-size:clamp(22px,2.6vw,28px)}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:14px}
+.board button{all:unset;cursor:pointer;background:var(--bg);padding:12px 14px;display:block}
+.board button:hover{background:var(--card)}.board button:focus-visible{outline:3px solid var(--slate);outline-offset:-3px}
+.board .t{font-size:13px;color:var(--sub);display:block}
+.board b{display:block;font-size:17px;line-height:1.4;margin:2px 0}
+.board .s{font-size:13px;color:var(--sub);display:block;line-height:1.5}
+.board .chg{color:var(--red);font-size:13px;display:block}
+.fine{font-size:14px;color:var(--sub);margin:10px 0 0;max-width:900px}
+</style>
+<section class="band results" id="results" hidden aria-labelledby="res-h"><div class="wrap">
+  <div class="cur" id="cur"></div>
+  <h2 id="res-h" style="margin-top:10px">这一遍跑出来的结果</h2>
+  <p class="fine" id="res-lead"></p>
+  <div class="board" id="board"></div>
+  <p class="fine"><b>“选对了”“判对了”是和谁比？</b>做项目时，事先给每家工厂、每位博主、每条差评写好了标准答案（比如“这位博主该邀请，理由是……”），还在数据里故意藏了几个问题。程序跑完，拿结果去对标准答案。标准答案和藏的问题都是同一个人准备的，所以这些数只能说明程序按设计在工作，放到真实数据上会差一些。</p>
+</div></section>
+
+<style>
+nav.steps{position:relative;background:var(--panel);border-block:1px solid var(--line)}
+@media(min-width:900px){nav.steps{position:sticky;top:0;z-index:5}}
+nav.steps .scroll{display:flex;gap:4px;padding:8px max(4vw,16px);max-width:1180px;margin:0 auto}
+nav.steps button{flex:none;background:transparent;border-color:transparent;font-size:15px}
+nav.steps button[aria-current=step]{background:var(--bg);border-color:var(--ink);font-weight:700}
+</style>
+<nav class="steps" id="stepsnav" aria-label="步骤" hidden><div class="scroll" id="nav"></div></nav>
+
+<style>
+.page{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
+@media(max-width:860px){.page{grid-template-columns:minmax(0,1fr)}}
+.side h2{font-size:clamp(26px,3vw,32px);margin-bottom:12px}
+.side h3{font-size:17px;margin:16px 0 4px}
+.side p{margin:0 0 10px}
+.side ol{padding-left:20px;margin:0 0 10px}.side li{margin-bottom:6px}
+.knobs{border-top:2px solid var(--ink);margin-top:18px;padding-top:12px}
+.knob{margin:0 0 16px}.knob label{display:flex;justify-content:space-between;gap:8px;font-weight:500}
+.knob input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.knob .small{display:block;margin-top:-4px}
+.diff{background:var(--card);border-left:4px solid var(--red);padding:10px 14px;margin:16px 0;font-size:14px}
+.diff ul{margin:6px 0 0;padding-left:18px}
+.ai{border:1px dashed var(--slate);padding:10px 14px;font-size:14px;margin-top:16px}
+.main h3{font-size:20px;margin:22px 0 8px}.main h3:first-child{margin-top:0}
+.sumline{font-size:17px;margin:0 0 8px}
+.stackbar{display:flex;height:14px;width:100%;background:var(--panel);border-radius:3px;overflow:hidden}.stackbar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--sub);margin:4px 0 8px}.legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+details summary{cursor:pointer;color:var(--slate);min-height:28px}
+.msg{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);padding:10px;font-size:14px;margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{border:1px solid var(--line);padding:12px 14px;background:var(--bg)}
+.card h4{margin:0 0 6px;font-size:16px}
+.card ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+.read{font-size:14px;color:var(--sub);margin:0 0 10px}
+</style>
+<main class="band" id="mainband" hidden><div class="wrap" id="view"></div></main>
+
+<footer class="band small" style="border-top:1px solid var(--line)"><div class="wrap">
+  这个网页在你的浏览器里运行项目原本的 Python 代码（用 Pyodide 这个工具），数据也是项目里的模拟数据，所以第一次打开要下载约 25 MB。网页不连接任何真实店铺，“同意”了的事也不会真的去做。代码由 Claude 辅助编写。
+</div></footer>
+
+<script>
+{
+const GH_URL = "https://lily-880.github.io/semi-ops-demo/";
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d = 0) => (n == null || isNaN(n)) ? "—" : Number(n).toLocaleString("zh-CN", {minimumFractionDigits: d, maximumFractionDigits: d});
+
+const S = {worker: null, ready: false, defaults: null, raw: {}, settings: {}, cur: null, prev: null, mode: "stub", key: "", step: "leads",
+           queue: {}, decisions: null, lastChange: "", dsReachable: null, busy: false, dirty: false, pending: new Map(), seq: 0};
+
+/* ---------- 8 个步骤：每一步先讲要解决什么问题，再讲程序怎么做 ---------- */
+const STEPS = [
+  {id: "leads", name: "1 挑工厂", title: "第 1 步：先联系哪些工厂", group: "leads",
+   problem: "托管业务要先有商家。运营手上有 16 家想合作的工厂（这叫“线索”），时间有限，先联系谁？",
+   how: ["给每家工厂按 5 项打分，满分 100：<b>品类需求</b>（这类货现在好不好卖）、<b>价格空间</b>（工厂成本比同类商品售价低多少）、<b>产能</b>（供得上多少货）、<b>品质</b>（在别的平台退货多不多）、<b>发货和客服</b>（发到泰国要几天、有没有泰语或英语客服）。",
+         "分数够高、资料齐全的，列为“优先联系”；分数够但缺营业执照或产品认证的，先请他补资料；分数中等的交给运营看；太低的暂不联系。",
+         "给要联系的工厂写第一条私信。私信里不能提工厂的成本和我们看到的利润空间，那是之后谈供货价要用的。"],
+   knobs: [["priority_min", "“优先联系”的分数线", 40, 90, 5, "总分达到这条线、资料也齐全的工厂，列为优先联系"], ["review_min", "“交给运营看”的分数线", 20, 70, 5, "总分在这条线和上面那条线之间的，交给运营看"]],
+   ai: "写私信是大模型的活。打分和分组是程序按规则算的，用不用大模型都一样。"},
+  {id: "creators", name: "2 找博主", title: "第 2 步：请哪些博主带货", group: "creators",
+   problem: "店里新上了一款手持小风扇。要请 TikTok 上的博主（也叫“达人”）发视频带货。候选 30 位，每位都开了价：<b>坑位费</b>是发一条视频收的固定费用；卖出去以后，博主还按售价拿 15% 的<b>佣金</b>。每位都要寄样品、有人跟进，第一批只寄 10 份，先请谁？",
+   how: ["先过三道门槛：不在泰国站的不要；有违规记录的不要；坑位费超过上限的不自动推荐（分数够的交给运营去谈价）。",
+         "看数据打分，满分 70：以前带的货和小风扇对不对口、粉丝年龄是不是目标人群、粉丝互动多不多、以前带货卖了多少钱。",
+         "看内容打分，满分 30：他最近的视频标题和小风扇搭不搭，比如通勤、户外、天热。",
+         "总分够推荐线的，按分数从高到低占第一批的 10 个名额，满了的留到下一批；分数中等的交给运营判断。每位被推荐的博主配一封邀请草稿，草稿写完要过一遍检查（比如不许乱承诺、不许带链接）。"],
+   knobs: [["max_fee_thb", "坑位费上限（泰铢）", 0, 3000, 100, "报价超过它的博主不自动推荐，分数够的交给运营谈价"], ["sample_quota", "第一批寄几份样品", 1, 20, 1, "推荐名额就这么多，分数够但排在后面的留到下一批"], ["INVITE_MIN", "推荐线（总分）", 40, 90, 5, "总分达到这条线才可能被推荐"], ["REVIEW_MIN", "“交给运营看”的分数线", 20, 60, 5, "低于这条线的直接不建议"]],
+   ai: "看视频标题判断合不合适、写邀请草稿，是大模型的活。12 月 6 日接上 DeepSeek 实测：关键词办法漏掉的一位外卖骑手博主（C26）被找回来了。他的视频标题里没写“热”，但骑手整天在外面晒，正需要小风扇。"},
+  {id: "pricing", name: "3 定价", title: "第 3 步：每个商品卖多少钱", group: "pricing",
+   problem: "托管模式下，商品的售价由平台运营来定。店里 12 个商品，现在的价格合不合适？定低了卖一件亏一件，定高了卖不动。",
+   how: ["先算卖出一件要付出去多少钱（都按买家付的钱算）：平台佣金 8% 和它的 7% 增值税、交易手续费约 3.2%、售价里包含的 7% 增值税，合计约 18%。博主带来的订单还要再付 15% 佣金。再加上商品成本和运费。",
+         "算出两条线：<b>保本价</b>，低于它就亏钱；<b>底价</b>，刚好留下最低利润（默认 10%）的价格。",
+         "参考同类商品的价格（把同类商品按价格排队，看中间那一半卖多少钱），给出建议价。一次最多涨跌 15%，免得把买家吓跑。",
+         "如果成本太高，怎么调价都救不回来，就标“成本有问题”，提醒运营去和商家谈供货价。"],
+   knobs: [["platform_commission_rate", "平台佣金", 0.02, 0.15, 0.01, "平台按售价抽的比例，另收 7% 增值税", "%"], ["affiliate_commission_rate", "博主佣金", 0, 0.3, 0.01, "只在博主带来的订单上付", "%"], ["min_margin_rate", "最低利润率", 0, 0.3, 0.01, "底价就是刚好留下这么多利润的价格", "%"], ["max_change_pct", "一次最多涨跌多少（%）", 5, 30, 1, ""]],
+   ai: "定价全是算数，不用大模型。"},
+  {id: "promo", name: "4 大促补贴", title: "第 4 步：12.12 大促的补贴给谁", group: "promo",
+   problem: "12 月 12 日有一场大促活动。平台拿出一笔补贴（默认 6,000 泰铢）帮商品再降点价。哪些商品能报名？钱补给谁最划算？",
+   how: ["先看能不能报名：库存要够、买家评分要够高、商家发货不能老拖、活动价不能低于第 3 步算的底价、不能有安全隐患。",
+         "补贴分三档：不补、补 5%、补 10%。补得越多卖得越多，但多花的钱能多带来的成交会越来越少。",
+         "每次把钱加给“多花 1 泰铢补贴、能多带来最多成交”的那个商品，一直加到预算花完，或者再加就不划算了（低于最低回报）。"],
+   knobs: [["subsidy_budget_thb", "补贴预算（泰铢）", 0, 15000, 500, "这次大促一共能花多少补贴"], ["min_marginal_roi", "最低回报", 1, 4, 0.1, "多花 1 泰铢补贴，至少要多带来这么多泰铢的成交，才值得加"], ["min_rating", "报名要求的最低评分", 4, 4.9, 0.1, "买家打分，满分 5 分"], ["min_stock", "报名要求的最低库存（件）", 0, 500, 50, ""]],
+   ai: "全是算数，不用大模型。"},
+  {id: "ads", name: "5 广告", title: "第 5 步：哪个广告出问题了", group: "ads",
+   problem: "运营替商家投了 8 个广告（每个叫一个“广告计划”）。每天的数据一大堆，哪个出问题了、该怎么办？",
+   how: ["拿最近 2 天的数据和之前比，找 4 种情况：",
+         "<b>预算每天都花光、效果还好</b>：说明是机会，建议加预算。<b>点进来的人突然不买了</b>（转化率骤降）：建议查商品或暂停。<b>看到广告的人越来越不点</b>（点击率下降，多半是广告看腻了）：建议换广告素材。<b>花了钱却不出单</b>：建议暂停。",
+         "商品有安全隐患的（第 6 步会查出来），不管广告数据怎样，一律建议暂停。",
+         "做项目时，在广告数据里事先藏了 4 个问题，看程序能不能都找到、会不会把正常的当成有问题（误报）。"],
+   knobs: [["DROP", "“骤降”怎么算", 0.3, 0.9, 0.05, "最近 2 天掉到平时的这个比例以下就算骤降。0.6 就是掉到平时的六成以下"], ["TARGET_ROAS", "广告至少要赚回几倍", 1, 6, 0.5, "每花 1 泰铢广告费，至少要带回这么多泰铢的成交（行话叫 ROAS）"]],
+   ai: "找问题是程序按规则做的；大模型只写广告日报。"},
+  {id: "service", name: "6 商家服务", title: "第 6 步：哪些商家要整改，买家在抱怨什么", group: "service",
+   problem: "托管商家自己负责发货和客服，做得不好会拖累整个店铺，运营要盯着、催整改。买家的差评也要看，知道问题出在哪。",
+   how: ["8 家商家，4 项指标对照标准：发货超时的比例、订单被取消的比例、客服第一次回复要等多久、差评的比例。不达标的写一封整改提醒。",
+         "把 40 条差评分成 5 类：质量问题、物流问题、和描述不符、客服问题、其他。",
+         "带电的商品（充电宝、小电器），差评里提到发烫、冒烟、鼓包的，标成“安全隐患”。第 3、4、5 步都会为它让路：先别涨价、不报大促、广告暂停。"],
+   knobs: [["max_late_ship_rate_pct", "发货超时比例上限（%）", 1, 10, 0.5, ""], ["max_cancel_rate_pct", "订单取消比例上限（%）", 1, 10, 0.5, ""], ["max_first_response_hours", "客服第一次回复最多等几小时", 2, 24, 1, ""], ["max_neg_review_rate_pct", "差评比例上限（%）", 1, 10, 0.5, ""]],
+   ai: "给差评分类、写整改提醒是大模型的活。关键词办法会被字面骗：“Delivery was fast but it stopped charging”（送得快，但两天后充不进电）里有 delivery（送货），就被分成了物流问题，其实是质量问题。12 月 6 日接上 DeepSeek 实测，40 条全部分对。"},
+  {id: "gmv", name: "7 成交额异动", title: "第 7 步：成交额为什么突然变了", group: "gmv",
+   problem: "成交额就是卖出去的总金额（行话叫 GMV）。有的商品这周突然涨了或跌了，要搞清楚为什么，才知道下一步怎么做。",
+   how: ["比较最近 7 天和前 7 天，变化超过阈值（默认上下 15%）的商品才去查。",
+         "成交额 = 看到商品的人数 × 看到的人里下单的比例 × 每单的金额。把变化拆到这三项上（行话分别叫流量、转化率、客单价），看是哪一项变了。",
+         "再按订单来源拆：博主视频、广告、买家自己搜到的。找到主要是哪条渠道。如果说是广告带来的，还会回到广告数据核对一下。",
+         "做项目时，事先给 4 个商品埋好了变化原因，看程序判得对不对。"],
+   knobs: [["FLAG_PCT", "变化超过多少才查（±%）", 5, 50, 5, ""]],
+   ai: "原因是程序算出来的；大模型只写说明文字。"},
+  {id: "weekly", name: "8 每周复盘", title: "第 8 步：把前面的发现汇总起来", group: "weekly",
+   problem: "前面 7 步各自发现了一堆问题。同一个商品可能同时在好几处出事，单看哪一处都看不全。",
+   how: ["按商品把前面的发现汇总。被好几步同时点名的商品进“重点关注”，并给一条“先做什么”的建议。",
+         "最后生成一份周报草稿，运营改完再发。"],
+   knobs: [["FOCUS_MIN_FLAGS", "被几处点名才算重点关注", 1, 6, 1, ""]],
+   ai: "周报开头的“本周要点”是大模型写的。"},
+  {id: "queue", name: "你来拍板", title: "你来拍板：同意还是否决",
+   problem: "前面 8 步要对外做的事，比如发私信、调价、报名大促、调广告预算、暂停广告、发整改提醒，程序一件都不会自己做。全都排在这张清单里，等运营点头。",
+   how: ["每一件都可以同意、否决，也可以先改数字或文字再同意。",
+         "点“提交我的决定”以后，程序会按规则再检查一遍：比如把价格改到亏本、一次把广告预算加太多、在整改提醒里写错了数字，都会被拦下，并说明原因。",
+         "这个网页不连接任何真实店铺，同意了也只是记一笔，不会真的发出去。"]},
+  {id: "scores", name: "成绩单", title: "成绩单：程序判得准不准",
+   problem: "每一步的结果都可以拿去对事先写好的标准答案。这里把成绩放在一起看，再和我 12 月 6 日接上 DeepSeek 跑的那一次比一比。"},
+];
+const STEP = Object.fromEntries(STEPS.map(s => [s.id, s]));
+const LEAD_BUCKET = {priority: ["优先联系", "c-good"], docs: ["先补资料", "c-mid"], review: ["交给运营看", "c-mid"], skip: ["暂不联系", "c-plain"]};
+const KOL_BUCKET = {invite: ["推荐邀请", "c-good"], review: ["交给运营看", "c-mid"], skip: ["不建议", "c-plain"]};
+const chip = pair => pair ? `<span class="chip ${pair[1]}">${esc(pair[0])}</span>` : "";
+const PARTS = ["#2e6f8e", "#5b93ad", "#8fb7c9", "#b25e00", "#e3a35c", "#e3120b"];
+const PARAM_LABEL = {new_price_thb: "新价格（泰铢）", budget_change_pct: "预算调整（%）", subsidy_pct: "补贴（%）"};
+const MODE_NAME = {stub: "不用大模型（关键词 + 模板）", deepseek: "DeepSeek 大模型"};
+
+/* ---------- 后台引擎 ---------- */
+function startWorker() {
+  S.ready = false;
+  S.worker = new Worker("engine.js");
+  S.worker.onmessage = e => {
+    const m = e.data;
+    if (m.type === "boot") {
+      if (m.pct < 0) { $("#status").textContent = m.text; $("#prog").style.background = "var(--red)"; return; }
+      $("#prog").style.width = m.pct + "%"; $("#status").textContent = m.text;
+    } else if (m.type === "ready") {
+      S.ready = true; S.defaults = m.defaults;
+      S.raw.creators = csv(m.raw.creators); S.raw.leads = csv(m.raw.leads);
+      S.raw.leadLabels = Object.fromEntries(csv(m.raw.leadLabels).map(r => [r.lead_id, r]));
+      $("#prog").style.width = "100%";
+      $("#status").textContent = S.cur ? "" : "准备好了，选一种方式开始。";
+      renderChoose();
+    } else if (m.type === "call") {
+      const est = S.estCalls || 100;
+      $("#prog").style.width = Math.min(98, m.n / est * 100) + "%";
+      $("#status").textContent = `已经问了 DeepSeek ${m.n} 次（一共大约 ${est} 次）…`;
+    } else if (m.type === "result" || m.type === "error") {
+      const p = S.pending.get(m.id); S.pending.delete(m.id);
+      if (p) m.type === "result" ? p.resolve(m.out) : p.reject(new Error(m.message));
+    }
+  };
+}
+function ask(msg) {
+  const id = ++S.seq;
+  return new Promise((resolve, reject) => { S.pending.set(id, {resolve, reject}); S.worker.postMessage({...msg, id}); });
+}
+function csv(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; } else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const head = rows.shift();
+  return rows.filter(r => r.length > 1).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+}
+
+/* ---------- 能不能连上 DeepSeek ---------- */
+async function probeDeepSeek() {
+  try { await fetch("https://api.deepseek.com/models", {method: "GET"}); S.dsReachable = true; }
+  catch { S.dsReachable = false; }
+  renderChoose();
+}
+async function checkKey(key) {
+  let r;
+  try { r = await fetch("https://api.deepseek.com/user/balance", {headers: {Authorization: "Bearer " + key}}); }
+  catch { return "连不上 DeepSeek，请检查网络后再试。"; }
+  if (r.status === 401) return "这个 key 不对：DeepSeek 不认它。请到 platform.deepseek.com 复制一个新的 key。";
+  if (!r.ok) return `DeepSeek 暂时不可用（返回 ${r.status}），稍后再试。`;
+  try { const j = await r.json(); if (j.is_available === false) return "这个 DeepSeek 账户余额不足，充值后再试。"; } catch {}
+  return "";
+}
+
+/* ---------- 第一步：选择怎么跑 ---------- */
+function renderChoose() {
+  $("#runA").disabled = !S.ready || S.busy;
+  $("#runA").textContent = S.cur ? "用这种方式重跑" : "开始跑（不用大模型）";
+  const b = $("#optB-body");
+  if (S.dsReachable === null) return;
+  if (!S.dsReachable) {
+    b.innerHTML = `<div class="note"><b>在这个链接里用不了。</b>你现在打开的是 Claude 里的分享页面，出于安全，这类页面不允许连接外部网站，所以连不上 DeepSeek。<br>同一个网页放在 GitHub 上，那里可以接 DeepSeek：<a href="${GH_URL}" target="_blank" rel="noopener">${GH_URL}</a></div>`;
+    return;
+  }
+  if (b.dataset.built !== "1") {
+    b.dataset.built = "1";
+    b.innerHTML = `<label class="small" for="key">你的 DeepSeek API key（以 sk- 开头）</label>
+      <div class="keyrow"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…"><button type="button" class="btn-main" id="runB">检查 key 并开始跑</button></div>
+      <p class="small" id="keymsg" role="status" style="margin-top:6px"></p>`;
+  }
+  $("#runB").disabled = !S.ready || S.busy;
+}
+async function startRun(mode) {
+  if (S.busy) return;
+  if (mode === "deepseek") {
+    const key = $("#key").value.trim();
+    if (!/^sk-/.test(key)) { $("#keymsg").textContent = "请先填入 key，它以 sk- 开头。"; $("#key").focus(); return; }
+    $("#keymsg").textContent = "正在检查 key…";
+    const bad = await checkKey(key);
+    if (bad) { $("#keymsg").textContent = bad; return; }
+    $("#keymsg").textContent = "key 可以用。";
+    S.key = key;
+  }
+  S.mode = mode;
+  await runNow(mode === "deepseek" ? "接上 DeepSeek 跑了一遍" : "不用大模型跑了一遍", true);
+}
+async function runNow(why, fromChoose) {
+  S.busy = true; renderChoose(); renderCur();
+  const ds = S.mode === "deepseek";
+  $("#prog").style.width = ds ? "2%" : "60%";
+  $("#status").textContent = ds ? "正在问 DeepSeek…（1～2 分钟，可以先往下翻）" : "正在跑 8 个步骤…";
+  try {
+    const out = await ask({type: "run", settings: S.settings, mode: S.mode, key: ds ? S.key : ""});
+    if (!S.estCalls) S.estCalls = out.usage.calls;
+    S.prev = S.cur; S.cur = out; S.lastChange = why; S.decisions = null; S.dirty = false;
+    $("#prog").style.width = "100%";
+    const u = out.usage;
+    $("#status").textContent = ds
+      ? `跑完了：问了 DeepSeek ${u.calls} 次${u.failures ? `，其中 ${u.failures} 次失败、改用了模板` : ""}，用时 ${fmt(out.ms / 1000, 0)} 秒。`
+      : `跑完了，用时 ${fmt(out.ms / 1000, 1)} 秒。`;
+    showResults(fromChoose);
+  } catch (e) {
+    $("#status").textContent = "运行出错：" + e.message;
+  } finally {
+    S.busy = false; renderChoose(); renderCur();
+  }
+}
+
+/* ---------- 跑完以后：结果总览 ---------- */
+function showResults(scroll) {
+  $("#results").hidden = false; $("#stepsnav").hidden = false; $("#mainband").hidden = false;
+  renderCur(); renderBoard(); renderNav(); render();
+  if (scroll) $("#results").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function rerunBtn() { return S.dirty ? `<button type="button" class="btn-main" data-rerun="1" style="margin-bottom:8px" ${S.busy ? "disabled" : ""}>按新标准再问一遍 DeepSeek</button>` : ""; }
+function renderCur() {
+  const slot = $("#rerun-slot"); if (slot) slot.innerHTML = rerunBtn();
+  if (!S.cur) return;
+  const ds = S.mode === "deepseek";
+  $("#cur").innerHTML = `<span class="small">现在这份结果是用 <b>${esc(MODE_NAME[S.cur.backend === "deepseek" ? "deepseek" : "stub"])}</b> 跑的。</span>
+    ${S.dirty ? `<button type="button" class="btn-main" data-rerun="1" ${S.busy ? "disabled" : ""}>你改了标准：按新标准再问一遍 DeepSeek</button>` : ""}
+    <button type="button" data-choose="1">换一种方式跑</button>`;
+}
+function guardOk(c) { const r = c.eval_rows.find(x => x[0] === "定价"); return r ? r[2] : ""; }
+function boardCells(c) {
+  const l = c.lead_metrics, k = c.creator_metrics, a = c.ads_metrics, g = c.gmv_metrics, sv = c.service_metrics;
+  const pr = c.pricing, moves = pr.filter(x => x.needs_action).length, loss = pr.filter(x => x.unit_profit < 0).length;
+  const [gok, gall] = guardOk(c).split("/");
+  const promo = c.promo, eligible = promo.items.filter(i => i.eligible).length;
+  const leadHits = Math.round(l.precision * l.priority), covered = Math.round(l.coverage * l.positives);
+  return [
+    ["leads", "1 挑工厂", `列为优先联系 ${l.priority} 家，${leadHits} 家选对了`, covered === l.positives ? `标准答案里该联系的 ${l.positives} 家，一家都没被直接放弃` : `标准答案里该联系的 ${l.positives} 家，有 ${l.positives - covered} 家被直接放弃了`],
+    ["creators", "2 找博主", `推荐 ${k.invite} 位，${k.invite_hits} 位选对了`, `该请的 ${k.positives} 位里推荐了 ${k.invite_hits} 位（第一批只寄 ${k.sample_quota} 份样品）；${k.missed.length ? `漏掉 ${k.missed.length} 位` : "一位没漏"}`],
+    ["pricing", "3 定价", `${moves} 个商品建议调价${loss ? `，${loss} 个现在卖一件亏一件` : ""}`, `${gok} / ${gall} 个建议价通过了价格规则检查（不亏本、一次不超过上限、不比同类贵太多）`],
+    ["promo", "4 大促补贴", `${eligible} 个商品能报名`, `补贴花了 ${fmt(promo.spent)} 泰铢，预算 ${fmt(promo.budget)}`],
+    ["ads", "5 广告", `藏的 ${a.planted} 个问题找到 ${a.hits} 个`, `误报 ${a.false_alarms.length} 个`],
+    ["service", "6 商家服务", `${sv.total} 条差评分对 ${sv.correct} 条`, `${sv.flagged_merchants.length} 家商家要整改；${sv.safety_alerts.length} 个商品有安全隐患`],
+    ["gmv", "7 成交额异动", `埋的 ${g.planted} 个原因判对 ${g.hits} 个`, `误报 ${g.false_alarms.length} 个`],
+    ["weekly", "8 每周复盘", `${c.weekly.focus.length} 个商品要重点关注`, c.weekly.focus.length ? `比如 ${c.weekly.focus[0].label} 同时被 ${c.weekly.focus[0].flags.length} 处点名` : ""],
+    ["queue", "你来拍板", `${c.actions.length} 件事等你决定`, "程序自己一件都不做"],
+    ["scores", "成绩单", "把成绩放在一起看", "再和 12 月 6 日接 DeepSeek 跑的那次比一比"],
+  ];
+}
+function renderBoard() {
+  const now = boardCells(S.cur), before = S.prev ? Object.fromEntries(boardCells(S.prev).map(x => [x[0], x])) : {};
+  $("#res-lead").innerHTML = `10 张卡片对应下面的 10 步，点一张直接跳过去看。${S.prev ? "和上一次比有变化的，会用红字标出“上一次”。" : ""}`;
+  $("#board").innerHTML = now.map(([id, t, big, small]) => {
+    const old = before[id] && (before[id][2] !== big || before[id][3] !== small) ? `<span class="chg">上一次：${esc(before[id][2])}${before[id][3] !== small ? "；" + esc(before[id][3]) : ""}</span>` : "";
+    return `<button type="button" data-go="${id}"><span class="t">${esc(t)}</span><b>${esc(clean(big))}</b><span class="s">${esc(clean(small))}</span>${old}</button>`;
+  }).join("");
+}
+
+/* ---------- 步骤导航 ---------- */
+function renderNav() {
+  $("#nav").innerHTML = STEPS.map(s => `<button type="button" data-go="${s.id}" id="nav-${s.id}" aria-current="${s.id === S.step ? "step" : "false"}">${esc(s.name)}</button>`).join("");
+}
+function go(id, scroll) {
+  if (!STEP[id]) id = "leads";
+  S.step = id; renderNav(); render();
+  const btn = $("#nav-" + id); if (btn) btn.scrollIntoView({block: "nearest", inline: "center"});
+  if (scroll) window.scrollTo({top: $("#stepsnav").offsetTop, behavior: "smooth"});
+}
+function render() {
+  const s = STEP[S.step];
+  const side = `<aside class="side"><h2>${esc(s.title)}</h2>
+    <h3>要解决什么问题</h3><p>${s.problem}</p>
+    ${s.how ? `<h3>${s.id === "queue" ? "怎么做" : "程序怎么做"}</h3><ol>${s.how.map(x => `<li>${x}</li>`).join("")}</ol>` : ""}
+    ${s.ai ? aiNote(s) : ""}
+    ${s.knobs ? knobsHTML(s) : ""}${s.knobs ? diffHTML() : ""}</aside>`;
+  $("#view").innerHTML = `<div class="page">${side}<section class="main" aria-live="polite">${VIEWS[s.id]()}</section></div>${navNext(s.id)}`;
+}
+function aiNote(s) {
+  const ds = S.cur.backend === "deepseek";
+  const now = /不用大模型/.test(s.ai) ? "" : (ds ? "这次是 DeepSeek 在做这些活。" : "这次没接大模型，这些活是用关键词和固定模板做的。");
+  return `<div class="ai"><b>大模型在这一步做什么</b><br>${esc(s.ai)}${now ? `<br><span class="small">${esc(now)}</span>` : ""}</div>`;
+}
+function navNext(id) {
+  const i = STEPS.findIndex(s => s.id === id), n = STEPS[i + 1], p = STEPS[i - 1];
+  return `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px">${p ? `<button type="button" data-go="${p.id}" data-scroll="1">← ${esc(p.name)}</button>` : "<span></span>"}${n ? `<button type="button" class="btn-main" data-go="${n.id}" data-scroll="1">下一步：${esc(n.name)} →</button>` : ""}</div>`;
+}
+function showVal(v, step, unit) { return unit === "%" ? (v * 100).toFixed(0) + "%" : fmt(v, step < 1 ? (step < 0.1 ? 2 : 1) : 0); }
+function knobsHTML(s) {
+  const g = s.group, d = S.defaults[g] || {}, cur = S.settings[g] || {};
+  const rows = s.knobs.map(([k, label, min, max, step, help, unit]) => {
+    const val = cur[k] ?? d[k];
+    return `<div class="knob"><label for="k-${k}"><span>${esc(label)}</span><span class="num" id="v-${k}">${esc(showVal(val, step, unit))}</span></label>
+      <input type="range" id="k-${k}" data-group="${g}" data-key="${k}" data-unit="${unit || ""}" data-label="${esc(label)}" min="${min}" max="${max}" step="${step}" value="${val}">
+      <span class="small">原本是 ${esc(showVal(d[k], step, unit))}${help ? "。" + esc(help) : ""}</span></div>`;
+  }).join("");
+  const ds = S.mode === "deepseek";
+  return `<div class="knobs"><h3 style="margin-top:0">试试改一改标准</h3><p class="small" style="margin-top:0">${ds
+      ? "拖动后，点下面出现的“按新标准再问一遍 DeepSeek”重跑。问过的问题不会再问，所以比第一次快、也更省钱。"
+      : "拖动后，8 个步骤会马上全部重跑，右边的结果、上面的总览都会跟着变，下面会列出变了什么。"}</p>${rows}
+    <div id="rerun-slot">${rerunBtn()}</div>
+    <button type="button" data-reset="${g}">这一步恢复原样</button> <button type="button" data-reset="*">全部恢复原样</button></div>`;
+}
+function diffs() {
+  const a = S.prev, b = S.cur; if (!a) return [];
+  const out = [];
+  const before = Object.fromEntries(boardCells(a).map(x => [x[0], x]));
+  boardCells(b).forEach(([id, t, big, small]) => { const o = before[id]; if (o && (o[2] !== big || o[3] !== small)) out.push(`${t}：${o[2] !== big ? `${o[2]} → ${big}` : `${o[3]} → ${small}`}`); });
+  const ida = new Map(a.actions.map(x => [x.action_id, x])), idb = new Map(b.actions.map(x => [x.action_id, x]));
+  const added = b.actions.filter(x => !ida.has(x.action_id)), removed = a.actions.filter(x => !idb.has(x.action_id));
+  const name = x => `${kl(x)}（${x.target.replace(/MOCK /g, "")}）`;
+  if (added.length) out.push(`拍板清单多了 ${added.length} 件：${added.slice(0, 5).map(name).join("、")}${added.length > 5 ? " 等" : ""}`);
+  if (removed.length) out.push(`拍板清单少了 ${removed.length} 件：${removed.slice(0, 5).map(name).join("、")}${removed.length > 5 ? " 等" : ""}`);
+  return out;
+}
+function diffHTML() {
+  const d = diffs();
+  const head = `<div class="diff"><b>刚才：${esc(S.lastChange)}</b>`;
+  if (!S.prev) return head + `<p class="small" style="margin:4px 0 0">改了标准以后，这里会列出结果哪里变了。</p></div>`;
+  if (!d.length) return head + `<p class="small" style="margin:4px 0 0">和上一次比，结果没有变化。</p></div>`;
+  return head + `<ul>${d.map(x => `<li>${esc(clean(x))}</li>`).join("")}</ul></div>`;
+}
+
+/* ---------- 每一步右边的结果 ---------- */
+function stack(parts, total = 100) {
+  return `<div class="stackbar" role="img" aria-label="${esc(parts.map(([n, v]) => n + " " + fmt(v, 1)).join("，"))}">${parts.map(([n, v], i) => `<i style="width:${Math.max(0, v) / total * 100}%;background:${PARTS[i % PARTS.length]}" title="${esc(n)} ${fmt(v, 1)}"></i>`).join("")}</div>`;
+}
+function legend(names) { return `<div class="legend">${names.map((n, i) => `<span style="--c:${PARTS[i]}">${esc(n)}</span>`).join("")}</div>`; }
+const ZH = {"MOCK-FAN Mini Handheld Fan": "手持小风扇", "MOCK Desk Fan": "台式风扇", "MOCK Storage Box Set": "收纳箱套装", "MOCK Silicone Kitchen Set": "硅胶厨具套装", "MOCK USB-C Power Bank": "充电宝", "MOCK Phone Holder": "手机支架", "MOCK Baby Bottle Set": "奶瓶套装", "MOCK Camping Lantern": "露营灯", "MOCK Cooling Towel": "冰凉毛巾", "MOCK Sunscreen Stick": "防晒棒", "MOCK Quick-dry Running Shirt": "速干跑步衫", "MOCK Pet Cooling Mat": "宠物凉垫"};
+const kl = a => a.kind === "change_budget" ? "调整广告预算" : a.kind_label;
+const clean = t => { let x = String(t || ""); for (const [en, zh] of Object.entries(ZH)) x = x.split(en).join(zh); return x.replace(/MOCK[- ]?/g, "").replace(/带货 GMV/g, "带货成交额").replace(/GMV/g, "成交额").replace(/ THB/g, " 泰铢").replace(/THB/g, "泰铢").trim(); };
+function verdict(bucket, yes, goodBucket, badBucket, yesText, noText) {
+  const ans = `标准答案：${yes ? yesText : noText}`;
+  if (bucket !== goodBucket && bucket !== badBucket) return `<span class="small">${ans}<br>交给运营看，不算对错</span>`;
+  const right = (bucket === goodBucket) === yes;
+  return `<b class="${right ? "c-good" : "c-bad"}">${right ? "✓ 判对了" : "✗ 判错了"}</b><div class="small">${ans}</div>`;
+}
+
+const VIEWS = {
+  leads() {
+    const labels = S.raw.leadLabels, names = Object.keys(S.cur.leads[0].parts).map(n => n === "履约和客服" ? "发货和客服" : n);
+    const rows = S.cur.leads.slice().sort((a, b) => b.total - a.total).map(l => {
+      const lab = labels[l.lead_id], yes = lab && lab.should_recruit === "1";
+      return `<tr><td><b>${esc(clean(l.name))}</b><div class="small">${esc(l.lead_id)} · ${esc(l.category)}</div></td>
+        <td style="min-width:140px"><span class="num">${fmt(l.total, 1)} 分</span>${stack(Object.values(l.parts).map((v, i) => [names[i], v]))}</td>
+        <td>${chip(LEAD_BUCKET[l.bucket])}${l.missing_docs.length ? `<div class="small">缺：${esc(l.missing_docs.join("、"))}</div>` : ""}</td>
+        <td>${verdict(l.bucket, yes, "priority", "skip", "该联系", "不该联系")}${lab ? `<div class="small">${esc(lab.reason)}</div>` : ""}</td>
+        <td>${l.message ? `<details><summary>看私信</summary><div class="msg">${esc(l.message)}</div><div class="small">${l.check_passed ? "检查通过" : "没通过检查，要运营改：" + esc(l.issues.join("；"))}</div></details>` : `<span class="small">不写</span>`}</td></tr>`;
+    }).join("");
+    const cnt = b => S.cur.leads.filter(l => l.bucket === b).length;
+    return `<p class="sumline">16 家工厂：优先联系 ${cnt("priority")} 家，先补资料 ${cnt("docs")} 家，交给运营看 ${cnt("review")} 家，暂不联系 ${cnt("skip")} 家。</p>
+      <p class="read">怎么看这张表：每行一家工厂，按总分从高到低排。分数条的颜色是 5 项分数各占多少。“对不对”一栏拿程序的分组去对标准答案。</p>${legend(names)}
+      <div class="scroll"><table class="stack"><thead><tr><th>工厂</th><th>总分</th><th>程序的分组</th><th>对不对</th><th>第一条私信</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  },
+  creators() {
+    const raw = Object.fromEntries(S.raw.creators.map(r => [r.id, r])), lab = S.cur.creator_labels, m = S.cur.creator_metrics;
+    const order = {invite: 0, review: 1, skip: 2}, names = ["带货品类", "账号标签", "粉丝年龄", "粉丝互动", "带货成绩", "视频内容"];
+    const tot = r => r.score ? Object.values(r.score).reduce((x, y) => x + y, 0) : -1;
+    const rows = S.cur.creators.results.slice().sort((a, b) => order[a.bucket] - order[b.bucket] || tot(b) - tot(a)).map(r => {
+      const c = raw[r.creator_id], l = lab[r.creator_id], yes = l && Number(l.should_invite) === 1;
+      return `<tr><td><b>@${esc(r.handle)}</b><div class="small">${esc(r.creator_id)} · 粉丝 ${fmt(+c.followers)} · 坑位费 ${fmt(+c.quoted_fee_thb)} 泰铢</div></td>
+        <td style="min-width:140px">${r.score ? `<span class="num">${fmt(tot(r), 1)} 分</span>` + stack(names.map((n, i) => [n, Object.values(r.score)[i]])) : `<span class="small">没过门槛，不打分</span>`}</td>
+        <td>${chip(KOL_BUCKET[r.bucket])}<div class="small">${esc(clean(r.reasons.slice(-1)[0] || ""))}</div></td>
+        <td>${verdict(r.bucket, yes, "invite", "skip", "该请", "不该请")}${l ? `<div class="small">${esc(l.reason)}</div>` : ""}</td>
+        <td style="min-width:90px"><details><summary>理由和草稿</summary><ul class="small" style="padding-left:16px;margin:4px 0">${r.reasons.map(x => `<li>${esc(clean(x))}</li>`).join("")}<li>${esc(clean(r.content_reason))}</li></ul>${r.draft ? `<div class="msg">${esc(r.draft)}</div><div class="small">${r.draft_check && r.draft_check.passed ? "检查通过" : "没通过检查，要运营改"}</div>` : ""}</details></td></tr>`;
+    }).join("");
+    return `<p class="sumline">30 位博主：推荐邀请 ${m.invite} 位，交给运营看 ${m.review} 位，不建议 ${m.skip} 位。</p>
+      <p class="read">怎么看这张表：每行一位博主，推荐的排在最前。分数条前 5 段是数据分（满分 70），最后一段红色是内容分（满分 30）。“对不对”一栏拿程序的分组去对标准答案，标准答案里该请的一共 ${m.positives} 位。邀请草稿是英文的，因为博主在泰国。</p>${legend(names)}
+      <div class="scroll"><table class="stack"><thead><tr><th>博主</th><th>总分</th><th>程序的分组</th><th>对不对</th><th>理由和草稿</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  },
+  pricing() {
+    const rows = S.cur.pricing.map(s => {
+      const lo = Math.min(s.breakeven, s.p25, s.current, s.suggested) * 0.92, hi = Math.max(s.floor, s.p75, s.current, s.suggested) * 1.06;
+      const x = v => ((v - lo) / (hi - lo) * 100).toFixed(1) + "%";
+      const line = `<div style="position:relative;height:46px;margin:4px 0" role="img" aria-label="现价 ${s.current}，保本价 ${fmt(s.breakeven)}，底价 ${fmt(s.floor)}，同类中间一半 ${s.p25} 到 ${s.p75}，建议 ${s.suggested}">
+        <div style="position:absolute;top:20px;left:0;right:0;height:2px;background:var(--line)"></div>
+        <div style="position:absolute;top:14px;height:14px;left:${x(s.p25)};width:calc(${x(s.p75)} - ${x(s.p25)});background:var(--panel);border:1px solid var(--slate)"></div>
+        <div style="position:absolute;top:8px;height:26px;width:2px;left:${x(s.breakeven)};background:var(--red)"></div>
+        <div style="position:absolute;top:8px;height:26px;width:2px;left:${x(s.floor)};background:var(--warn)"></div>
+        <div style="position:absolute;top:15px;width:12px;height:12px;border-radius:50%;margin-left:-6px;left:${x(s.current)};background:var(--ink)"></div>
+        ${s.needs_action ? `<div style="position:absolute;top:13px;width:0;height:0;margin-left:-7px;left:${x(s.suggested)};border:7px solid transparent;border-left-color:var(--red)"></div>` : ""}
+        <span class="small" style="position:absolute;top:30px;left:${x(s.current)};transform:translateX(-50%)">${fmt(s.current)}</span></div>`;
+      return `<tr><td><b>${esc(clean(s.label))}</b><div class="small">买家评分 ${s.rating} · ${fmt(s.affiliate_share_pct)}% 的订单是博主带来的</div></td>
+        <td style="min-width:200px">${line}</td>
+        <td class="r num" style="min-width:70px">${fmt(s.breakeven)}<br><span class="small">${fmt(s.floor)}</span></td>
+        <td class="r num ${s.unit_profit < 0 ? "c-bad" : ""}">${fmt(s.unit_profit, 0)}<br><span class="small ${s.affiliate_unit_profit < 0 ? "c-bad" : ""}">${fmt(s.affiliate_unit_profit, 0)}</span></td>
+        <td class="num">${s.needs_action ? `<b>改成 ${fmt(s.suggested)}</b><div class="small">${s.change_pct > 0 ? "涨" : "降"} ${fmt(Math.abs(s.change_pct), 1)}%</div>` : `<span class="small">不用改</span>`}${s.cost_problem ? `<div><span class="chip c-bad">成本有问题</span></div>` : ""}</td>
+        <td style="min-width:64px"><details><summary>为什么</summary><ul class="small" style="padding-left:16px;margin:4px 0">${s.notes.map(n => `<li>${esc(clean(n))}</li>`).join("")}</ul></details></td></tr>`;
+    }).join("");
+    return `<p class="sumline">${esc(clean(S.cur.modules.find(x => x[0] === "定价")[1]))}</p>
+      <p class="read">怎么看“价格尺”：一条横线上标出几个价格，越往右越贵。</p>
+      <div class="legend"><span style="--c:var(--ink)">黑点：现在的价格</span><span style="--c:var(--red)">红竖线：保本价，再低就亏</span><span style="--c:var(--warn)">橙竖线：底价，留够最低利润</span><span style="--c:var(--panel)">灰框：同类商品中间一半的价格</span><span style="--c:var(--red)">红三角：建议的新价格</span></div>
+      <div class="scroll"><table class="stack"><thead><tr><th>商品</th><th>价格尺（泰铢）</th><th class="r" style="min-width:70px">保本价<br>底价</th><th class="r" style="min-width:120px">卖一件赚多少<br>（博主带来的订单）</th><th>建议</th><th>为什么</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  },
+  promo() {
+    const p = S.cur.promo, used = p.budget ? Math.min(1, p.spent / p.budget) : 0;
+    const rows = p.items.map(i => {
+      const t = i.eligible && i.chosen_tier != null && i.chosen_tier >= 0 ? i.tiers[i.chosen_tier] : null;
+      return `<tr><td><b>${esc(clean(i.label))}</b><div class="small">活动价 ${fmt(i.activity_price)} 泰铢</div></td>
+        <td>${i.eligible ? `<span class="chip c-good">能报名</span>` : `<span class="chip c-plain">不能报名</span><div class="small">${esc(i.fail_reasons.join("；"))}</div>`}</td>
+        <td class="num">${t ? (t.subsidy_rate ? `<b>补 ${Math.round(t.subsidy_rate * 100)}%</b><div class="small">花 ${fmt(t.subsidy_cost)} 泰铢</div>` : "只报名，不补贴") : "—"}</td>
+        <td class="num small">${i.marginal_roi && i.marginal_roi.length ? `补 5%：${fmt(i.marginal_roi[0], 1)}${i.marginal_roi[1] != null ? `<br>再补到 10%：${fmt(i.marginal_roi[1], 1)}` : ""}` : ""}</td></tr>`;
+    }).join("");
+    return `<p class="sumline">${esc(S.cur.modules.find(x => x[0] === "营销补贴")[1].replace("（模拟）", ""))}</p>
+      <p class="small">补贴用掉 ${fmt(p.spent)} / ${fmt(p.budget)} 泰铢</p><div class="bar" style="width:100%;height:12px;margin-bottom:12px;border:0;background:var(--panel)"><i style="width:${used * 100}%;background:${used > 0.98 ? "var(--red)" : "var(--slate)"}"></i></div>
+      <p class="read">最后一栏“每 1 泰铢补贴换来的成交”：比如 2.6 就是多花 1 泰铢补贴，能多卖出 2.6 泰铢的货。低于你设的“最低回报”，就不往上加了。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>商品</th><th>能不能报名</th><th>补贴多少</th><th>每 1 泰铢补贴换来的成交</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  },
+  ads() {
+    const a = S.cur.ads, m = S.cur.ads_metrics;
+    const cards = a.findings.map(f => `<div class="card"><h4>${esc(clean(f.subject))}</h4><span class="chip ${f.priority === "高" ? "c-bad" : "c-mid"}">${esc(f.type_label)}</span>
+      <ul>${f.facts.map(x => `<li>${esc(clean(x))}</li>`).join("")}</ul><p style="margin:8px 0 0"><b>建议：</b>${esc(clean(f.suggestion))}</p>${f.hold ? `<p class="small c-bad">${esc(clean(f.hold))}</p>` : ""}</div>`).join("");
+    return `<p class="sumline">8 个广告里，${a.findings.length} 个有情况。</p>
+      <p class="read">事先藏了 ${m.planted} 个问题，找到 ${m.hits} 个${m.false_alarms.length ? `；误报 ${m.false_alarms.length} 个（${esc(m.false_alarms.join("、"))}），也就是把正常的当成了有问题` : "，没有误报"}${m.missed.length ? `；漏掉：${esc(m.missed.join("、"))}` : ""}。卡片里的 ROAS 是“每花 1 泰铢广告费带回多少泰铢成交”。</p>
+      <div class="cards">${cards || "<p>这次没找到异常。</p>"}</div>
+      <h3>广告日报</h3><details><summary>展开看全文</summary><div class="msg">${esc(a.report)}</div></details>`;
+  },
+  service() {
+    const sv = S.cur.service, m = S.cur.service_metrics;
+    const mrows = sv.merchants.map(x => {
+      const b = x.breaches.join(" "), red = k => b.includes(k) ? "c-bad" : "";
+      return `<tr><td><b>${esc(clean(x.name))}</b><div class="small">${esc(x.merchant_id)}</div></td><td class="r num ${red("发货")}">${fmt(x.late_ship_rate_pct, 1)}%</td><td class="r num ${red("取消")}">${fmt(x.cancel_rate_pct, 1)}%</td><td class="r num ${red("响应")}">${fmt(x.first_response_hours)} 小时</td><td class="r num ${red("差评")}">${fmt(x.neg_review_rate_pct, 1)}%</td><td>${x.level === "正常" ? `<span class="chip c-good">达标</span>` : `<span class="chip ${x.level === "高" ? "c-bad" : "c-mid"}">要整改（${x.level === "高" ? "严重" : "一般"}）</span>`}</td></tr>`;
+    }).join("");
+    const safety = sv.safety.map(s => `<div class="card" style="border-color:var(--red)"><h4 class="c-bad">安全隐患：${esc(clean(s.product_label))}</h4><p style="margin:0" class="small">差评 ${esc(s.review_ids.join("、"))} 里提到：${esc(s.signs.join("、"))}</p></div>`).join("");
+    const rrows = sv.reviews.map(r => `<tr><td class="num">${esc(r.review_id)}</td><td>${esc(r.text)}</td><td>${esc(r.predicted)}</td><td>${esc(r.label)} <b class="${r.predicted === r.label ? "c-good" : "c-bad"}">${r.predicted === r.label ? "✓" : "✗"}</b></td></tr>`).join("");
+    const notices = sv.notices.map(n => `<details><summary>给 ${esc(clean(n.name))} 的整改提醒</summary><div class="msg">${esc(n.message)}</div></details>`).join("");
+    return (safety ? `<div class="cards" style="margin-bottom:12px">${safety}</div>` : "") +
+      `<h3>8 家商家的服务指标</h3><p class="read">红字是没达到标准的那一项。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>商家</th><th class="r">发货超时</th><th class="r">订单取消</th><th class="r">客服首次回复</th><th class="r">差评</th><th>结论</th></tr></thead><tbody>${mrows}</tbody></table></div>${notices}
+      <h3>40 条差评分类：分对 ${m.correct} 条</h3><p class="read">差评是买家用英文写的。✗ 表示程序分的类和标准答案不一样。</p>
+      <details><summary>展开 40 条差评</summary><div class="scroll"><table class="stack"><thead><tr><th>编号</th><th>差评原文</th><th>程序分的类</th><th>标准答案</th></tr></thead><tbody>${rrows}</tbody></table></div></details>`;
+  },
+  gmv() {
+    const g = S.cur.gmv, m = S.cur.gmv_metrics, flag = (S.settings.gmv && S.settings.gmv.FLAG_PCT) ?? S.defaults.gmv.FLAG_PCT;
+    const maxAbs = Math.max(60, ...g.diagnoses.map(d => Math.abs(d.change_pct)));
+    const word = {traffic: "看到的人变了（流量）", conversion: "下单的比例变了（转化率）", aov: "每单金额变了（客单价）"};
+    const bars = g.diagnoses.map(d => {
+      const w = Math.abs(d.change_pct) / maxAbs * 50, left = d.change_pct < 0 ? 50 - w : 50;
+      return `<tr><td><b>${esc(clean(d.label))}</b></td><td style="min-width:200px"><div style="position:relative;height:22px" role="img" aria-label="变化 ${d.change_pct}%">
+        <div style="position:absolute;top:0;bottom:0;left:${50 - flag / maxAbs * 50}%;width:${flag / maxAbs * 100}%;background:var(--panel)"></div>
+        <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--ink)"></div>
+        <div style="position:absolute;top:4px;height:14px;left:${left}%;width:${w}%;background:${d.flagged ? "var(--red)" : "var(--slate)"}"></div></div></td>
+        <td class="r num ${d.flagged ? "c-bad" : ""}">${d.change_pct > 0 ? "+" : ""}${fmt(d.change_pct, 1)}%</td>
+        <td>${d.flagged ? `<b>${esc(word[d.factor] || d.factor)}</b>，主要来自${esc(d.channel)}<ul class="small" style="padding-left:16px;margin:4px 0">${d.facts.map(f => `<li>${esc(clean(f))}</li>`).join("")}${d.cross_check ? `<li>${esc(clean(d.cross_check))}</li>` : ""}</ul><span class="small">下一步：${esc(d.next_step)}</span>` : `<span class="small">变化不大，不查</span>`}</td></tr>`;
+    }).join("");
+    const ok = Object.fromEntries(m.rows.map(r => [r.product_id, r]));
+    return `<p class="sumline">${g.diagnoses.filter(d => d.flagged).length} 个商品的成交额变化超过 ±${flag}%，要查原因。</p>
+      <p class="read">怎么看：中间竖线是“没变化”，往左是跌、往右是涨；灰色带是 ±${flag}% 的范围，红条超出了范围，要查。时间：${esc(g.weeks[1])}（最近 7 天）对比 ${esc(g.weeks[0])}（前 7 天）。事先埋的 ${m.planted} 个原因，判对 ${m.hits} 个。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>商品</th><th>变化</th><th class="r">成交额变化</th><th>主要原因</th></tr></thead><tbody>${bars}</tbody></table></div>`;
+  },
+  weekly() {
+    const w = S.cur.weekly;
+    const cards = w.focus.map(f => `<div class="card"><h4>${esc(clean(f.label))}</h4><span class="small">同时被 ${f.flags.length} 处点名</span><ul>${f.flags.map(x => `<li>${esc(clean(x))}</li>`).join("")}</ul><p style="margin:8px 0 0"><b>先做什么：</b>${esc(clean(f.advice))}</p></div>`).join("");
+    return `<h3>重点关注 ${w.focus.length} 个商品</h3><p class="read">这一步是整个程序最有用的地方：单看哪一步，都只看到这个商品的一个问题；放在一起，才知道该先处理哪个。</p>
+      <div class="cards">${cards || "<p>没有商品达到重点关注的条件。</p>"}</div>
+      <h3>周报草稿</h3><details><summary>展开看全文</summary><div class="msg">${esc(w.markdown)}</div></details>`;
+  },
+  queue() {
+    const acts = S.cur.actions, order = {"高": 0, "中": 1, "低": 2};
+    const dec = S.decisions ? Object.fromEntries(S.decisions.map(d => [d.action_id, d])) : {};
+    const rows = acts.slice().sort((a, b) => order[a.priority] - order[b.priority]).map(a => {
+      const q = S.queue[a.action_id] || {}, d = dec[a.action_id];
+      const editable = Object.entries(a.params).filter(([k, v]) => typeof v === "number" && PARAM_LABEL[k]);
+      const params = editable.map(([k, v]) => `<label class="small" style="display:block">${esc(PARAM_LABEL[k])} <input type="number" step="any" data-act="${a.action_id}" data-param="${esc(k)}" value="${esc(q.params && q.params[k] !== undefined ? q.params[k] : v)}" style="width:100px;min-height:36px;padding:0 6px"></label>`).join("");
+      const msg = a.message ? `<details><summary>看 / 改文字</summary><textarea data-act="${a.action_id}" data-msg="1" rows="5" style="width:100%;font-size:14px;padding:8px">${esc(q.message ?? a.message)}</textarea></details>` : "";
+      const radio = ["Y", "N", ""].map(v => `<label style="white-space:nowrap;margin-right:8px"><input type="radio" name="q-${a.action_id}" value="${v}" ${(q.answer ?? "") === v ? "checked" : ""}> ${v === "Y" ? "同意" : v === "N" ? "否决" : "先不管"}</label>`).join("");
+      const res = d ? `<div class="${d.decision === "approve" ? "c-good" : d.decision === "blocked" ? "c-bad" : "c-plain"}" style="font-size:14px;margin-top:4px"><b>${d.decision === "approve" ? "通过了（只记一笔，不会真的做）" : d.decision === "blocked" ? "被拦下了" : "已否决"}</b> ${esc(d.note)}</div>` : "";
+      return `<tr><td><span class="chip ${a.priority === "高" ? "c-bad" : a.priority === "中" ? "c-mid" : "c-plain"}">${esc(a.priority)}</span></td><td><b>${esc(kl(a))}</b>：${esc(clean(a.target))}<div class="small">来自“${esc(a.module)}”这一步${a.suggested ? "" : "，程序没有把握，只是列出来请你判断"}</div>${msg}${res}</td><td>${params}</td><td>${radio}</td></tr>`;
+    }).join("");
+    return `<p class="sumline">一共 ${acts.length} 件事等你决定，最急的排在最前面。</p>
+      <p class="read">不知道从哪下手？点下面一个例子，网页会替你填好一个“越界”的决定并提交，看程序怎么拦：</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <button type="button" data-demo="price">把防晒棒（P10）的价格改成 199 泰铢</button>
+        <button type="button" data-demo="budget">把小风扇广告（CA01）的预算一次加 50%</button>
+        <button type="button" data-demo="notice">在给泉州运动服饰的整改提醒里改错一个数字</button>
+        <button type="button" data-demo="clear">清空我的选择</button>
+      </div>
+      <button type="button" class="btn-main" data-submit="1">提交我的决定</button>
+      ${S.decisions ? decisionsHTML() : ""}
+      <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>急不急</th><th>要做的事</th><th>可以改的数字</th><th>你的决定</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  },
+  scores() {
+    const c = S.cur, ds = S.recorded, cells = boardCells(c);
+    const pick = id => cells.find(x => x[0] === id);
+    const rec = {creators: "推荐 10 位，10 位选对了；该请的 14 位全都没被放弃（多交给运营看了 2 位不该请的）", service: "40 条差评全部分对", leads: "和不用大模型时一样（分组是程序算的）", ads: "和不用大模型时一样", gmv: "和不用大模型时一样", pricing: "和不用大模型时一样（定价不用大模型）"};
+    const rows = ["leads", "creators", "pricing", "ads", "service", "gmv"].map(id => { const x = pick(id); return `<tr><td>${esc(x[1])}</td><td><b>${esc(x[2])}</b><div class="small">${esc(x[3])}</div></td><td>${esc(rec[id])}</td></tr>`; }).join("");
+    const t = ds ? ds.texts.drafts.map(d => `<tr><td>${esc(d.what)}</td><td class="r num">${d.total}</td><td class="r num">${d.first_pass}</td><td class="r num">${d.revised}</td><td class="r num">${d.template_fallback}</td></tr>`).join("") : "";
+    const u = ds ? ds.usage : null;
+    return `<div class="scroll"><table class="stack"><thead><tr><th>步骤</th><th>你刚才这次（${esc(MODE_NAME[c.backend === "deepseek" ? "deepseek" : "stub"])}）</th><th>12 月 6 日接 DeepSeek 跑的那次（标准没改）</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${ds ? `<h3>12 月 6 日那次，DeepSeek 写的文字</h3><p class="read">每篇文字写完都要过检查（比如不许乱承诺、不许带链接、数字要和数据一致）。没过的让模型改一次，还不过就退回固定模板。</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>写的是什么</th><th class="r">篇数</th><th class="r">第一稿就通过</th><th class="r">改了一次</th><th class="r">退回模板</th></tr></thead><tbody>${t}</tbody></table></div>
+      <p class="small">那次一共问了 DeepSeek ${fmt(u.calls)} 次，失败 ${fmt(u.failures)} 次，等了 ${fmt(u.seconds, 0)} 秒，花费约 0.1 元人民币。</p>` : ""}
+      <h3>这些分数怎么看</h3><ul><li>标准答案和藏的问题都出自写程序的同一个人，程序能抓到是意料之中，所以分数偏高。</li><li>它能说明“程序按设计在工作”，不能说明放到真实店铺里也这么准。</li><li>真正上线以后，要拿实际结果回头校准标准：博主实际卖了多少货、调价以后利润怎样、整改以后差评少了没有。</li></ul>`;
+  },
+};
+
+function decisionsHTML() {
+  const ds = S.decisions, byId = Object.fromEntries(S.cur.actions.map(a => [a.action_id, a]));
+  if (!ds.length) return `<div class="diff" role="status">你还没有对任何一件做决定。在下面的清单里选“同意”或“否决”，再点“提交我的决定”。</div>`;
+  const word = {approve: ["通过了", "c-good"], blocked: ["被拦下了", "c-bad"], reject: ["你否决了", "c-plain"]};
+  const items = ds.map(d => { const a = byId[d.action_id], w = word[d.decision] || [d.decision, ""];
+    return `<li><b class="${w[1]}">${w[0]}</b>：${esc(a ? kl(a) + "（" + clean(a.target) + "）" : d.action_id)}${d.note ? `<div class="small">${esc(clean(d.note))}</div>` : ""}</li>`; }).join("");
+  return `<div class="diff" role="status" id="verdicts"><b>检查结果：通过 ${ds.filter(d => d.decision === "approve").length} 件，被拦下 ${ds.filter(d => d.decision === "blocked").length} 件，你否决了 ${ds.filter(d => d.decision === "reject").length} 件</b>
+    <ul>${items}</ul><p class="small" style="margin:6px 0 0">“通过了”也只是记一笔，没有任何一件真的被执行。</p></div>`;
+}
+
+/* ---------- 交互 ---------- */
+let timer = null;
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.matches("input[type=range][data-key]")) {
+    const g = t.dataset.group, k = t.dataset.key, v = Number(t.value);
+    (S.settings[g] ||= {})[k] = v;
+    $("#v-" + k).textContent = showVal(v, Number(t.step), t.dataset.unit);
+    const why = `把“${t.dataset.label}”改成了 ${$("#v-" + k).textContent}`;
+    if (S.mode === "deepseek") { S.dirty = true; S.lastChange = why + "（还没重跑）"; renderCur(); return; }
+    clearTimeout(timer);
+    timer = setTimeout(async () => { await runNow(why); const el = $("#k-" + k); if (el) el.focus({preventScroll: true}); }, 250);
+  }
+  if (t.matches("[data-act][data-param]")) { const q = (S.queue[t.dataset.act] ||= {}); (q.params ||= {})[t.dataset.param] = t.value === "" ? null : Number(t.value); }
+  if (t.matches("[data-act][data-msg]")) (S.queue[t.dataset.act] ||= {}).message = t.value;
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.matches("input[type=radio][name^=q-]")) (S.queue[t.name.slice(2)] ||= {}).answer = t.value;
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "key") startRun("deepseek"); });
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "runA") { startRun("stub"); return; }
+  if (t.id === "runB") { startRun("deepseek"); return; }
+  if (t.dataset.choose) { $("#choose").scrollIntoView({behavior: "smooth"}); return; }
+  if (t.dataset.rerun) { runNow(S.lastChange.replace("（还没重跑）", "")); return; }
+  if (t.dataset.go) { go(t.dataset.go, true); return; }
+  if (t.dataset.reset) {
+    if (t.dataset.reset === "*") S.settings = {}; else delete S.settings[t.dataset.reset];
+    const why = t.dataset.reset === "*" ? "全部恢复原样" : "这一步恢复原样";
+    if (S.mode === "deepseek") { S.dirty = true; S.lastChange = why + "（还没重跑）"; render(); renderCur(); } else runNow(why);
+    return;
+  }
+  if (t.dataset.demo) {
+    const d = t.dataset.demo;
+    if (d === "clear") { S.queue = {}; S.decisions = null; render(); return; }
+    if (d === "price") S.queue["PRICE-P10"] = {answer: "Y", params: {new_price_thb: 199}};
+    if (d === "budget") S.queue["ADS-CA01"] = {answer: "Y", params: {budget_change_pct: 50}};
+    if (d === "notice") { const a = S.cur.actions.find(x => x.action_id === "SVC-M07"); if (a) S.queue["SVC-M07"] = {answer: "Y", message: a.message.includes("4.6%") ? a.message.replace("4.6%", "6.5%") : a.message + " 取消率 6.5%。"}; }
+    submit(); return;
+  }
+  if (t.dataset.submit) submit();
+});
+async function submit() {
+  const ids = new Set(S.cur.actions.map(a => a.action_id));
+  const rows = Object.entries(S.queue).filter(([id, q]) => ids.has(id) && q.answer).map(([id, q]) => {
+    const a = S.cur.actions.find(x => x.action_id === id);
+    const changed = q.params ? Object.fromEntries(Object.entries(q.params).filter(([k, v]) => v !== null && v !== a.params[k])) : {};
+    return {"动作ID": id, "运营确认(Y/N)": q.answer, "修改后参数": Object.keys(changed).length ? JSON.stringify(changed) : "", "修改后文案": q.message && q.message !== a.message ? q.message : ""};
+  });
+  S.decisions = rows.length ? await ask({type: "confirm", rows}) : [];
+  render(); const v = $("#verdicts") || $(".main .diff"); if (v) v.scrollIntoView({behavior: "smooth", block: "center"});
+}
+
+fetch("deepseek_recorded.json").then(r => r.json()).then(j => { S.recorded = j; }).catch(() => {});
+startWorker();
+probeDeepSeek();
+}
+</script>
+</body>
+</html>
